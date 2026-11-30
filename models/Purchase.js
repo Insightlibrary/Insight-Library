@@ -1,4 +1,4 @@
-const mongoose = require("mongoose");
+import mongoose from "mongoose";
 
 const purchaseSchema = new mongoose.Schema({
   userId: {
@@ -72,6 +72,5 @@ const purchaseSchema = new mongoose.Schema({
   }
 });
 
-module.exports =
-  mongoose.models.Purchase ||
-  mongoose.model("Purchase", purchaseSchema);
+const Purchase = mongoose.models.Purchase || mongoose.model("Purchase", purchaseSchema);
+export default Purchase;

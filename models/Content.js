@@ -1,4 +1,4 @@
-const mongoose = require("mongoose");
+import mongoose from "mongoose";
 
 const contentSchema = new mongoose.Schema({
 
@@ -47,6 +47,22 @@ priceCurrency: {
     required: true
   },
 
+  fileName: {
+    type: String,
+    default: ""
+  },
+
+  fileType: {
+    type: String,
+    default: "application/octet-stream"
+  },
+
+  fileSizeBytes: {
+    type: Number,
+    default: 0,
+    min: 0
+  },
+
 
   // =========================
   // CONTENT PREVIEW
@@ -80,45 +96,6 @@ priceCurrency: {
 
 
   // =========================
-  // CREATOR
-  // =========================
-
-  ownerId: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: "User"
-  },
-
-
-  // =========================
-  // CREATOR SOCIAL LINKS
-  // =========================
-
-  socialLinks: {
-
-    tiktok: {
-      type: String,
-      default: ""
-    },
-
-    facebook: {
-      type: String,
-      default: ""
-    },
-
-    youtube: {
-      type: String,
-      default: ""
-    },
-
-    other: {
-      type: String,
-      default: ""
-    }
-
-  },
-
-
-  // =========================
   // SOFT DELETE
   // =========================
 
@@ -143,6 +120,5 @@ priceCurrency: {
 
 });
 
-module.exports =
-  mongoose.models.Content ||
-  mongoose.model("Content", contentSchema);
+const Content = mongoose.models.Content || mongoose.model("Content", contentSchema);
+export default Content;

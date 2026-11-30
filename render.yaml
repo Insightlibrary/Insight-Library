@@ -1,25 +1,45 @@
-# Exported from Render on 2026-03-25T20:07:34Z
-version: "1"
-projects:
-- name: My project
-  environments:
-  - name: Production
-    services:
-    - type: web
-      name: Insight-Library
-      runtime: node
-      repo: https://github.com/Insightlibrary/Insight-Library
-      plan: free
-      envVars:
-      - key: JWT_SECRET
-        sync: false
+services:
+  - type: web
+    name: Insight-Library
+    runtime: node
+    plan: free
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_ENV
+        value: production
       - key: MONGO_URI
         sync: false
-      - key: PORT
+      - key: JWT_SECRET
         sync: false
-      - key: .env
+      - key: PAYSTACK_SECRET_KEY
         sync: false
-      region: oregon
-      buildCommand: 'npm install '
-      startCommand: node index.js
-      autoDeployTrigger: commit
+      - key: B2_KEY_ID
+        sync: false
+      - key: B2_APPLICATION_KEY
+        sync: false
+      - key: B2_BUCKET_NAME
+        sync: false
+      - key: B2_ENDPOINT
+        value: https://s3.us-east-005.backblazeb2.com
+      - key: B2_REGION
+        value: us-east-005
+      - key: PAYSTACK_CALLBACK_URL
+        value: https://insightlibrary.github.io/Insight-Library/payment-success.html
+      - key: EXCHANGE_RATE_API_KEY
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_REDIRECT_URI
+        sync: false
+      - key: GOOGLE_REFRESH_TOKEN
+        sync: false
+      - key: EMAIL_USER
+        sync: false
+      - key: FRONTEND_URL
+        value: https://insightlibrary.github.io/Insight-Library
+      - key: ALLOWED_ORIGINS
+        value: https://insightlibrary.github.io

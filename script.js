@@ -45,7 +45,7 @@ loadSearchContents();
 
 
 // Search when user types
-searchInput.addEventListener("input", () => {
+if (searchInput && resultsDiv) searchInput.addEventListener("input", () => {
 
   const query = searchInput.value
     .trim()
@@ -102,8 +102,8 @@ searchInput.addEventListener("input", () => {
     return `
       <div class="result-item">
 
-        <a href="content.html?id=${content._id}">
-          ${content.title}
+        <a href="content.html?id=${encodeURIComponent(content._id)}">
+          ${escapeHTML(content.title || "Untitled resource")}
         </a>
 
       </div>
@@ -113,264 +113,97 @@ searchInput.addEventListener("input", () => {
 
 });
 
-// LOAD CONTENT FROM BACKEND
+// ==================================================
+// LOAD AND DISPLAY THE PUBLISHED LIBRARY
+// ==================================================
+
+function escapeHTML(value = "") {
+  return String(value).replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[char]);
+}
+
+function currencySymbol(currency) {
+  return ({ NGN: "₦", USD: "$", GBP: "£", EUR: "€", CAD: "CA$", AUD: "A$", ZAR: "R" })[currency] || "₦";
+}
+
 async function loadContents() {
+  const contentList = document.getElementById("content-list");
+  if (!contentList) return;
   try {
+    contentList.innerHTML = '<p class="loading-message">Loading the library…</p>';
     const token = localStorage.getItem("token");
-
-    // Get all available contents
-    const contentsResponse = await fetch(
-      "https://insight-library.onrender.com/api/contents"
-    );
-
-    if (!contentsResponse.ok) {
-      throw new Error("Failed to load contents");
-    }
-
-    const contents = await contentsResponse.json();
-
-    // Get user's successful purchases
-    let purchasedContentIds = [];
-
+    const response = await fetch("https://insight-library.onrender.com/api/contents");
+    if (!response.ok) throw new Error("The library could not be loaded.");
+    const contents = await response.json();
+    let purchasedIds = [];
     if (token) {
-      const purchasesResponse = await fetch(
-        "https://insight-library.onrender.com/api/payments/my-purchases",
-        {
-          headers: {
-            "Authorization": `Bearer ${token}`
-          }
-        }
-      );
-
-      if (purchasesResponse.ok) {
-        const purchases = await purchasesResponse.json();
-
-        purchasedContentIds = purchases.map(
-          purchase => purchase.contentId
-        );
-      }
-    }
-
-    const contentList =
-  document.getElementById("content-list");
-
-
-// Get the buyer's selected currency
-const buyerCurrency =
-  localStorage.getItem("buyerCurrency") || "NGN";
-
-
-// Convert prices before displaying the cards
-const contentCards =
-  await Promise.all(
-    
-    contents.map(async content => {
-      
-      const alreadyPurchased =
-        purchasedContentIds.includes(
-          content._id
-        );
-      
-      
-      // ================================
-      // BUTTON
-      // ================================
-      
-      let button;
-      
-      if (content.contentType === "free") {
-        
-        button = `
-          <button
-            onclick="downloadFreeContent('${content._id}')"
-          >
-            Download Free
-          </button>
-        `;
-        
-      } else if (alreadyPurchased) {
-        
-        button = `
-          <button
-            onclick="downloadContent('${content._id}')"
-          >
-            Download Content
-          </button>
-        `;
-        
-      } else {
-        
-        button = `
-          <button
-            onclick="buyContent('${content._id}')"
-          >
-            Buy Now
-          </button>
-        `;
-        
-      }
-      
-      
-      // ================================
-      // FREE CONTENT
-      // ================================
-      
-      if (
-        content.contentType === "free"
-      ) {
-        
-        return `
-          <div class="content-card">
-
-            <h2>${content.title}</h2>
-
-            <p>${content.description}</p>
-
-            <p>
-              Price: Free
-            </p>
-
-            ${button}
-
-          </div>
-        `;
-        
-      }
-      
-      
-      // ================================
-      // GET CONVERTED PRICE
-      // ================================
-      
       try {
-        
-        const conversionResponse =
-          await fetch(
-            `https://insight-library.onrender.com/api/currency/convert/${content._id}?currency=${buyerCurrency}`
-          );
-        
-        
-        if (!conversionResponse.ok) {
-          
-          throw new Error(
-            "Price conversion failed"
-          );
-          
+        const purchaseResponse = await fetch("https://insight-library.onrender.com/api/payments/my-purchases", { headers: { Authorization: `Bearer ${token}` } });
+        if (purchaseResponse.ok) {
+          const purchases = await purchaseResponse.json();
+          purchasedIds = purchases.map(item => String(item.contentId));
         }
-        
-        
-        const conversion =
-          await conversionResponse.json();
-        
-        
-        // Choose the correct currency symbol
-        const currencySymbol =
-          conversion.buyerCurrency === "USD" ?
-          "$" :
-          conversion.buyerCurrency === "GBP" ?
-          "£" :
-          conversion.buyerCurrency === "EUR" ?
-          "€" :
-          conversion.buyerCurrency === "CAD" ?
-          "CA$" :
-          conversion.buyerCurrency === "AUD" ?
-          "A$" :
-          conversion.buyerCurrency === "ZAR" ?
-          "R" :
-          "₦";
-        
-        
-        const displayedPrice =
-          conversion.convertedPrice
-          .toLocaleString(
-            undefined,
-            {
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 2
-            }
-          );
-        
-        
-        return `
-          <div class="content-card">
-
-            <h2>${content.title}</h2>
-
-            <p>${content.description}</p>
-
-            <p>
-              Price:
-              ${currencySymbol}${displayedPrice}
-            </p>
-
-            ${button}
-
-          </div>
-        `;
-        
-        
-      } catch (error) {
-        
-        console.error(
-          "Price conversion error:",
-          error
-        );
-        
-        
-        // If conversion fails,
-        // show the original price instead.
-        const fallbackSymbol =
-          content.priceCurrency === "USD" ?
-          "$" :
-          content.priceCurrency === "GBP" ?
-          "£" :
-          content.priceCurrency === "EUR" ?
-          "€" :
-          content.priceCurrency === "CAD" ?
-          "CA$" :
-          content.priceCurrency === "AUD" ?
-          "A$" :
-          content.priceCurrency === "ZAR" ?
-          "R" :
-          "₦";
-        
-        
-        return `
-          <div class="content-card">
-
-            <h2>${content.title}</h2>
-
-            <p>${content.description}</p>
-
-            <p>
-              Price:
-              ${fallbackSymbol}${content.price.toLocaleString()}
-            </p>
-
-            ${button}
-
-          </div>
-        `;
-        
+      } catch (error) { console.warn("Purchase list unavailable:", error); }
+    }
+    if (!Array.isArray(contents) || contents.length === 0) {
+      contentList.innerHTML = '<div class="empty-library"><h3>Your library is getting ready</h3><p>New digital resources will appear here when they are published.</p></div>';
+      return;
+    }
+    const buyerCurrency = localStorage.getItem("buyerCurrency") || "NGN";
+    const cards = await Promise.all(contents.map(async (content) => {
+      const id = escapeHTML(content._id);
+      const title = escapeHTML(content.title || "Untitled resource");
+      const description = escapeHTML(content.description || "No description has been provided.");
+      const isFree = content.contentType === "free";
+      const purchased = purchasedIds.includes(String(content._id));
+      let priceLabel = "Free";
+      if (!isFree) {
+        let amount = Number(content.price) || 0;
+        let currency = content.priceCurrency || "NGN";
+        if (buyerCurrency !== currency) {
+          try {
+            const conversionResponse = await fetch(`https://insight-library.onrender.com/api/currency/convert/${encodeURIComponent(content._id)}?currency=${encodeURIComponent(buyerCurrency)}`);
+            if (conversionResponse.ok) { const converted = await conversionResponse.json(); amount = Number(converted.convertedPrice); currency = converted.buyerCurrency || buyerCurrency; }
+          } catch (error) { console.warn("Price conversion unavailable:", error); }
+        }
+        priceLabel = `${currencySymbol(currency)}${amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
       }
-      
-    })
-    
-  );
-
-
-// Put all finished cards onto the page
-contentList.innerHTML =
-  contentCards.join("");
-
+      const fileFormat = (content.fileName || "").split(".").pop().toUpperCase();
+      const fileSize = Number(content.fileSizeBytes) > 0
+        ? `${(Number(content.fileSizeBytes) / (1024 * 1024)).toFixed(1)} MB`
+        : "Digital file";
+      const actionLabel = isFree ? "Download free" : purchased ? "Download resource" : "Get this resource";
+      const actionType = isFree ? "free" : purchased ? "download" : "buy";
+      const cover = content.coverImageUrl
+        ? `<img class="resource-cover" src="https://insight-library.onrender.com${escapeHTML(content.coverImageUrl)}" alt="Cover for ${title}" loading="lazy">`
+        : `<div class="resource-cover resource-cover-placeholder" aria-label="No cover image available"><span>INSIGHT<br>LIBRARY</span></div>`;
+      const preview = content.previewEnabled && content.previewFileUrl
+        ? `<a class="resource-preview" href="https://insight-library.onrender.com${escapeHTML(content.previewFileUrl)}" target="_blank" rel="noopener noreferrer">View sample preview ↗</a>`
+        : `<span class="resource-no-preview">Preview not available</span>`;
+      return `<article class="content-card resource-card">
+        <a class="resource-cover-link" href="content.html?id=${encodeURIComponent(content._id)}" aria-label="View ${title}">${cover}</a>
+        <div class="resource-card-body">
+          <div class="resource-card-top"><span class="resource-type">${isFree ? "FREE RESOURCE" : "DIGITAL RESOURCE"}</span><span class="resource-price">${escapeHTML(priceLabel)}</span></div>
+          <h3><a href="content.html?id=${encodeURIComponent(content._id)}">${title}</a></h3>
+          <p class="resource-description">${description}</p>
+          <div class="resource-meta"><span>${escapeHTML(fileFormat || "FILE")} · ${escapeHTML(fileSize)}</span>${content.previewPages ? `<span>${Number(content.previewPages)} preview pages</span>` : ""}${preview}</div>
+          <button class="resource-action" type="button" data-action="${actionType}" data-content-id="${id}">${actionLabel}</button>
+        </div>
+      </article>`;
+    }));
+    contentList.innerHTML = cards.join("");
+    contentList.querySelectorAll("[data-action]").forEach(button => {
+      button.addEventListener("click", () => {
+        const id = button.dataset.contentId;
+        if (button.dataset.action === "free") downloadFreeContent(id);
+        else if (button.dataset.action === "download") downloadContent(id);
+        else buyContent(id);
+      });
+    });
   } catch (error) {
-
-    console.error(error);
-
-    const contentList = document.getElementById("content-list");
-
-    contentList.innerHTML =
-      "<p>Unable to load contents.</p>";
+    console.error("Library loading error:", error);
+    contentList.innerHTML = '<div class="empty-library"><h3>We could not load the library</h3><p>Please refresh the page or try again shortly.</p></div>';
   }
 }
 

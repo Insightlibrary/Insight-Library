@@ -1,75 +1,4 @@
-<!DOCTYPE html><html lang="en"><head>  <meta charset="UTF-8">  <meta name="viewport" content="width=device-width, initial-scale=1.0">  <title>Login</title>  <style>
-
-    body {
-      font-family: Arial, sans-serif;
-      margin: 0;
-      padding: 0;
-    }
-
-    .login-container {
-      width: 90%;
-      max-width: 400px;
-      margin: 50px auto;
-    }
-
-    h1 {
-      text-align: center;
-    }
-
-    .form-group {
-      margin-bottom: 15px;
-    }
-
-    label {
-      display: block;
-      margin-bottom: 5px;
-    }
-
-    input {
-      width: 100%;
-      padding: 12px;
-      box-sizing: border-box;
-    }
-
-    /* Password field container */
-    .password-container {
-      position: relative;
-    }
-
-    /* Password input */
-    .password-container input {
-      padding-right: 45px;
-    }
-
-    /* Eye button */
-    .eye-button {
-      position: absolute;
-      right: 10px;
-      top: 50%;
-      transform: translateY(-50%);
-      border: none;
-      background: none;
-      width: auto;
-      padding: 5px;
-      cursor: pointer;
-      font-size: 20px;
-    }
-
-    button {
-      width: 100%;
-      padding: 12px;
-      cursor: pointer;
-    }
-
-    #message {
-      margin-top: 15px;
-      text-align: center;
-    }
-
-  </style></head><body>  <div class="login-container"><h1>Login</h1>
-
-
-<form id="loginForm">
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="theme-color" content="#174ea6"><meta name="description" content="Sign in to access your library, purchases and downloads."><title>Sign in | Insight Library</title><link rel="stylesheet" href="professional.css"></head><body><header class="site-top"><a class="brand" href="index.html">Insight <span>Library</span></a><a class="top-link" href="index.html">← Back to library</a></header><main class="auth-wrap"><section class="auth-card"><span class="eyebrow">MEMBER ACCESS</span><h1>Welcome back</h1><p class="lead">Sign in to access your library, purchases and downloads.</p><form class="auth-form" id="loginForm">
 
   <div class="form-group">
 
@@ -118,28 +47,7 @@
     Login
   </button>
 
-</form>
-
-
-<p id="message"></p>
-
-
-<p>
-  <a href="forgot-password.html">
-    Forgot password?
-  </a>
-</p>
-<p>
-
-  Don't have an account?
-
-  <a href="register.html">
-    Create Account
-  </a>
-
-</p>
-
-  </div><script>
+</form><p id="message" class="message" role="status" aria-live="polite"></p><div class="form-links"><a href="forgot-password.html">Forgot password?</a><span>New here? <a href="register.html">Create an account</a></span></div><p class="form-note" style="text-align:center;margin-top:28px">© 2026 Insight Library. All rights reserved.</p></section></main><script>
 
   const loginForm = document.getElementById("loginForm");
 

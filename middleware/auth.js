@@ -1,32 +1,14 @@
-const jwt = require("jsonwebtoken");
+import jwt from "jsonwebtoken";
 
-const auth = (req, res, next) => {
+export default function auth(req, res, next) {
+  const header = req.get("authorization");
+  if (!header?.startsWith("Bearer ")) return res.status(401).json({ success: false, message: "Authentication required" });
+  const token = header.slice(7).trim();
+  if (!token) return res.status(401).json({ success: false, message: "Authentication required" });
   try {
-   const authHeader = req.headers.authorization;
-
-if (!authHeader) {
-  return res.status(401).json({
-    message: "Authentication required"
-  });
-}
-
-const token = authHeader.startsWith("Bearer ")
-  ? authHeader.split(" ")[1]
-  : authHeader;
-    const decoded = jwt.verify(
-      token,
-      process.env.JWT_SECRET
-    );
-
-    req.user = decoded;
-
+    req.user = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ["HS256"] });
     next();
-
-  } catch (error) {
-    return res.status(401).json({
-      message: "Invalid or expired token"
-    });
+  } catch {
+    res.status(401).json({ success: false, message: "Invalid or expired token" });
   }
-};
-
-module.exports = auth;
+}

@@ -357,15 +357,25 @@ async function displayContent(
   // DISPLAY CONTENT
   // ================================
   
+  const safeText = (value = "") => String(value).replace(/[&<>"']/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
+  const coverMarkup = currentContent.coverImageUrl
+    ? `<img class="detail-cover" src="https://insight-library.onrender.com${safeText(currentContent.coverImageUrl)}" alt="Cover for ${safeText(currentContent.title)}">`
+    : "";
+  const previewMarkup = currentContent.previewEnabled && currentContent.previewFileUrl
+    ? `<a class="preview-link" href="https://insight-library.onrender.com${safeText(currentContent.previewFileUrl)}" target="_blank" rel="noopener noreferrer">View sample preview ↗</a>`
+    : "";
+
   contentPage.innerHTML = `
 
+    ${coverMarkup}
+
     <h1>
-      ${currentContent.title}
+      ${safeText(currentContent.title)}
     </h1>
 
 
     <p class="content-description">
-      ${currentContent.description}
+      ${safeText(currentContent.description)}
     </p>
 
 
@@ -399,7 +409,10 @@ async function displayContent(
     </p>
 
 
-    ${button}
+    <div class="content-detail-actions">
+      ${previewMarkup}
+      ${button}
+    </div>
 
   `;
   

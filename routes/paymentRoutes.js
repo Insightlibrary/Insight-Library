@@ -1,20 +1,14 @@
-const express = require("express");
-const axios = require("axios");
-const mongoose = require("mongoose");
-const getExchangeRate =
-  require("../config/exchangeRates");
-const {
-  GetObjectCommand
-} = require("@aws-sdk/client-s3");
+import { pipeline } from "node:stream/promises";
+import express from "express";
+import getExchangeRate from "../config/exchangeRates.js";
 
-const {
-  getSignedUrl
-} = require("@aws-sdk/s3-request-presigner");
 
-const s3 = require("../config/b2");
-const Content = require("../models/Content");
-const Purchase = require("../models/Purchase");
-const auth = require("../middleware/auth");
+import Content from "../models/Content.js";
+import Purchase from "../models/Purchase.js";
+import User from "../models/User.js";
+import { initializePaystackTransaction, verifyPaystackTransaction } from "../services/paystackService.js";
+import { getPrivateObject } from "../services/b2StorageService.js";
+import auth from "../middleware/auth.js";
 const router = express.Router();
 const supportedBuyerCurrencies = [
   "NGN",
@@ -62,8 +56,6 @@ if (
   });
 }
 
-const User = mongoose.model("User");
-
 const user = await User.findById(userId);
 
 if (!user) {
@@ -79,7 +71,7 @@ if (!user) {
 }
 
     // Find the selected content in MongoDB
-    const content = await Content.findById(contentId);
+    const content = await Content.findOne({ _id: contentId, isDeleted: { $ne: true } });
 
     if (!content) {
       return res.status(404).json({
@@ -155,21 +147,12 @@ if (
 }
 
     // Initialize Paystack payment
-const response = await axios.post(
-  "https://api.paystack.co/transaction/initialize",
-  {
-    email: user.email,
-    amount: paystackAmount,
-    currency: buyerCurrency,
-    callback_url: "https://insightlibrary.github.io/Insight-Library/payment-success.html"
-  },
-  {
-    headers: {
-      Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`,
-      "Content-Type": "application/json"
-    }
-  }
-);
+const paystackData = await initializePaystackTransaction({
+  email: user.email,
+  amount: paystackAmount,
+  currency: buyerCurrency,
+  callback_url: process.env.PAYSTACK_CALLBACK_URL || "https://insightlibrary.github.io/Insight-Library/payment-success.html"
+});
 
 // Save the purchase as pending
 const purchase = new Purchase({
@@ -204,7 +187,7 @@ const purchase = new Purchase({
     exchangeRate,
 
   paystackReference:
-    response.data.data.reference,
+    paystackData.data.reference,
 
   status:
     "pending"
@@ -221,15 +204,11 @@ await purchase.save();
         title: content.title,
         price: content.price
       },
-      payment: response.data
+      payment: paystackData
     });
 
   } catch (error) {
-    console.error(error.response?.data || error.message);
-
-    res.status(500).json({
-      message: "Payment initialization failed"
-    });
+    throw error;
   }
 });
 
@@ -238,43 +217,22 @@ router.get("/verify/:reference", auth, async (req, res) => {
   try {
     const { reference } = req.params;
 
-    // Ask Paystack to verify the transaction
-    const response = await axios.get(
-      `https://api.paystack.co/transaction/verify/${reference}`,
-      {
-        headers: {
-          Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`
-        }
-      }
-    );
-
-    // Check Paystack's response
-    if (!response.data.status) {
-      return res.status(400).json({
-        message: "Payment verification failed"
-      });
+    if (!/^[A-Za-z0-9_-]{8,120}$/.test(reference)) {
+      return res.status(400).json({ message: "Invalid payment reference" });
     }
 
-    const transaction = response.data.data;
-    
+    const purchase = await Purchase.findOne({ paystackReference: reference, userId: req.user.id });
+    if (!purchase) return res.status(404).json({ message: "Purchase not found" });
+    if (purchase.status === "successful") {
+      return res.json({ message: "Payment already verified", reference, status: "success", contentId: purchase.contentId });
+    }
+
+    const transaction = await verifyPaystackTransaction(reference);
+
     if (transaction.reference !== reference) {
-  return res.status(400).json({
-    message:
-      "Payment reference mismatch"
-  });
-}
+      return res.status(400).json({ message: "Payment reference mismatch" });
+    }
 
-// Find the purchase in MongoDB
-const purchase = await Purchase.findOne({
-  paystackReference: reference,
-  userId: req.user.id
-});
-
-if (!purchase) {
-  return res.status(404).json({
-    message: "Purchase not found"
-  });
-}
     // Check whether the payment was successful
     if (transaction.status !== "success") {
       return res.status(400).json({
@@ -295,6 +253,11 @@ if (
     message:
       "Payment amount mismatch"
   });
+}
+
+const payer = await User.findById(req.user.id).select("email");
+if (!payer || !transaction.customer?.email || transaction.customer.email.toLowerCase() !== payer.email.toLowerCase()) {
+  return res.status(400).json({ message: "Payment customer mismatch" });
 }
 
 if (
@@ -323,11 +286,7 @@ await purchase.save();
     });
 
   } catch (error) {
-    console.error(error.response?.data || error.message);
-
-    res.status(500).json({
-      message: "Payment verification failed"
-    });
+    throw error;
   }
 });
 
@@ -350,7 +309,7 @@ router.get("/download/:contentId", auth, async (req, res) => {
     }
 
     // Find the content
-    const content = await Content.findById(contentId);
+    const content = await Content.findOne({ _id: contentId, isDeleted: { $ne: true } });
 
     if (!content) {
       return res.status(404).json({
@@ -358,37 +317,15 @@ router.get("/download/:contentId", auth, async (req, res) => {
       });
     }
 
-    // Create a command for the private Backblaze file
-    const command = new GetObjectCommand({
-  Bucket: process.env.B2_BUCKET_NAME,
-  Key: content.fileUrl,
-  ResponseContentType: "application/pdf",
-  ResponseContentDisposition: 'attachment; filename="Insight-Library-content.pdf"'
-});
-
-  // Get the PDF directly from Backblaze
-const file = await s3.send(command);
-
-// Tell the browser this is a downloadable PDF
-res.setHeader(
-  "Content-Type",
-  "application/pdf"
-);
-
-res.setHeader(
-  "Content-Disposition",
-  'attachment; filename="Insight-Library-content.pdf"'
-);
-
-// Send the PDF to the user
-file.Body.pipe(res);
+    // Stream the private object from Backblaze through the API.
+    const file = await getPrivateObject(content.fileUrl);
+    res.setHeader("Content-Type", file.ContentType || "application/octet-stream");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.attachment(content.fileUrl.split("/").pop() || "Insight-Library-content");
+    await pipeline(file.Body, res);
 
   } catch (error) {
-    console.error("DOWNLOAD ERROR:", error);
-
-    res.status(500).json({
-      message: "Download failed"
-    });
+    throw error;
   }
 });
 
@@ -414,12 +351,7 @@ router.get("/download-free/:contentId", async (req, res) => {
     }
 
     // Get the file directly from Backblaze B2
-    const command = new GetObjectCommand({
-      Bucket: process.env.B2_BUCKET_NAME,
-      Key: content.fileUrl
-    });
-
-    const file = await s3.send(command);
+    const file = await getPrivateObject(content.fileUrl);
 
     // Get the original filename from the B2 file path
     const fileName =
@@ -427,31 +359,13 @@ router.get("/download-free/:contentId", async (req, res) => {
       "Insight-Library-content";
 
     // Tell the browser to download the file
-    res.setHeader(
-      "Content-Disposition",
-      `attachment; filename="${fileName}"`
-    );
-
-    // Preserve the file's content type when B2 provides it
-    if (file.ContentType) {
-      res.setHeader(
-        "Content-Type",
-        file.ContentType
-      );
-    }
-
-    // Send the file to the user
-    file.Body.pipe(res);
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.attachment(fileName);
+    if (file.ContentType) res.setHeader("Content-Type", file.ContentType);
+    await pipeline(file.Body, res);
 
   } catch (error) {
-    console.error(
-      "FREE DOWNLOAD ERROR:",
-      error
-    );
-
-    res.status(500).json({
-      message: "Free download failed"
-    });
+    throw error;
   }
 });
 
@@ -466,11 +380,7 @@ router.get("/my-purchases", auth, async (req, res) => {
     res.json(purchases);
 
   } catch (error) {
-    console.error("MY PURCHASES ERROR:", error);
-
-    res.status(500).json({
-      message: "Failed to get purchases"
-    });
+    throw error;
   }
 });
-module.exports = router;
+export default router;

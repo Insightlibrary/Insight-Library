@@ -1,4 +1,4 @@
-const axios = require("axios");
+import axios from "axios";
 
 
 // ExchangeRate-API base URL
@@ -31,7 +31,8 @@ async function getExchangeRate(
     // Request latest exchange rates
     const response =
       await axios.get(
-        `${API_URL}/${apiKey}/latest/${fromCurrency}`
+        `${API_URL}/${apiKey}/latest/${fromCurrency}`,
+        { timeout: 10000 }
       );
 
 
@@ -81,5 +82,4 @@ async function getExchangeRate(
 }
 
 
-module.exports =
-  getExchangeRate;
+export default getExchangeRate;

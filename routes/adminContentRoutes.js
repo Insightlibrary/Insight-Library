@@ -1,12 +1,13 @@
-const express = require("express");
-const multer = require("multer");
-const { PutObjectCommand } = require("@aws-sdk/client-s3");
+import { randomUUID } from "node:crypto";
+import express from "express";
+import multer from "multer";
 
-const s3 = require("../config/b2");
-const Content = require("../models/Content");
-const auth = require("../middleware/auth");
-const admin = require("../middleware/admin");
-const getExchangeRate = require("../config/exchangeRates");
+import { uploadPrivateObject } from "../services/b2StorageService.js";
+import Content from "../models/Content.js";
+import auth from "../middleware/auth.js";
+import admin from "../middleware/admin.js";
+import { uploadLimiter } from "../middleware/rateLimits.js";
+import getExchangeRate from "../config/exchangeRates.js";
 
 const router = express.Router();
 
@@ -48,9 +49,7 @@ const upload = multer({
   storage: multer.memoryStorage(),
 
   // Maximum size for each uploaded file.
-  limits: {
-    fileSize: 50 * 1024 * 1024
-  }
+  limits: { fileSize: 50 * 1024 * 1024, files: 3, fields: 20, parts: 23 }
 
 });
 
@@ -59,11 +58,28 @@ const upload = multer({
 // HELPER: CREATE SAFE FILE NAME
 // ==================================================
 
+function hasExpectedFileSignature(file) {
+  const buffer = file?.buffer;
+  if (!buffer?.length) return false;
+  const type = file.mimetype;
+  if (type === "application/pdf") return buffer.subarray(0, 5).toString() === "%PDF-";
+  if (type === "image/jpeg") return buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  if (type === "image/png") return buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+  if (type === "image/webp") return buffer.subarray(0, 4).toString() === "RIFF" && buffer.subarray(8, 12).toString() === "WEBP";
+  if (type === "application/zip" || type.includes("officedocument")) return buffer[0] === 0x50 && buffer[1] === 0x4b;
+  if (type === "application/msword" || type === "application/vnd.ms-excel" || type === "application/vnd.ms-powerpoint") return buffer.subarray(0, 4).equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0]));
+  if (type === "text/plain" || type === "text/csv") return !buffer.includes(0);
+  return false;
+}
+
 function createSafeFileName(originalName) {
 
-  return originalName
-    .replace(/[^\x20-\x7E]/g, "")
-    .replace(/\s+/g, "-");
+  const cleaned = String(originalName || "file")
+    .replace(/[^a-zA-Z0-9._-]/g, "-")
+    .replace(/\.{2,}/g, ".")
+    .replace(/^-+|-+$/g, "")
+    .slice(-120);
+  return cleaned || "upload-file";
 
 }
 
@@ -77,9 +93,8 @@ router.post(
 
   // User must be logged in.
   auth,
-
-  // For now, only Super Admin can upload.
   admin,
+  uploadLimiter,
 
   // Accept the three possible files.
   upload.fields([
@@ -115,11 +130,6 @@ router.post(
         previewEnabled,
         previewPages,
 
-        tiktok,
-        facebook,
-        youtube,
-        other
-
       } = req.body;
 
 
@@ -127,11 +137,7 @@ router.post(
       // CHECK REQUIRED INFORMATION
       // ==================================================
 
-    if (
-  !title ||
-  !description ||
-  !contentType
-) {
+    if (typeof title !== "string" || typeof description !== "string" || !title.trim() || !description.trim() || title.length > 180 || description.length > 12000 || !contentType) {
 
   return res.status(400).json({
     message:
@@ -306,11 +312,7 @@ if (contentType === "paid") {
       // CHECK MAIN FILE TYPE
       // ==================================================
 
-      if (
-        !allowedMainTypes.includes(
-          mainFile.mimetype
-        )
-      ) {
+      if (!allowedMainTypes.includes(mainFile.mimetype) || !hasExpectedFileSignature(mainFile)) {
 
         return res.status(400).json({
           message:
@@ -326,10 +328,7 @@ if (contentType === "paid") {
 
       if (previewFile) {
 
-        if (
-          previewFile.mimetype !==
-          "application/pdf"
-        ) {
+        if (previewFile.mimetype !== "application/pdf" || !hasExpectedFileSignature(previewFile)) {
 
           return res.status(400).json({
             message:
@@ -355,11 +354,7 @@ if (contentType === "paid") {
 
         ];
 
-        if (
-          !allowedCoverTypes.includes(
-            coverFile.mimetype
-          )
-        ) {
+        if (!allowedCoverTypes.includes(coverFile.mimetype) || !hasExpectedFileSignature(coverFile)) {
 
           return res.status(400).json({
             message:
@@ -386,32 +381,14 @@ if (contentType === "paid") {
       // ==================================================
 
       const mainFileKey =
-        `contents/${Date.now()}-${safeMainFileName}`;
+        `contents/${randomUUID()}-${safeMainFileName}`;
 
 
       // ==================================================
       // UPLOAD MAIN FILE TO B2
       // ==================================================
 
-      const mainCommand =
-        new PutObjectCommand({
-
-          Bucket:
-            process.env.B2_BUCKET_NAME,
-
-          Key:
-            mainFileKey,
-
-          Body:
-            mainFile.buffer,
-
-          ContentType:
-            mainFile.mimetype
-
-        });
-
-
-      await s3.send(mainCommand);
+      await uploadPrivateObject({ key: mainFileKey, body: mainFile.buffer, contentType: mainFile.mimetype });
 
 
       // ==================================================
@@ -430,28 +407,10 @@ if (contentType === "paid") {
 
 
         previewFileKey =
-          `previews/${Date.now()}-${safePreviewFileName}`;
+          `previews/${randomUUID()}-${safePreviewFileName}`;
 
 
-        const previewCommand =
-          new PutObjectCommand({
-
-            Bucket:
-              process.env.B2_BUCKET_NAME,
-
-            Key:
-              previewFileKey,
-
-            Body:
-              previewFile.buffer,
-
-            ContentType:
-              "application/pdf"
-
-          });
-
-
-        await s3.send(previewCommand);
+        await uploadPrivateObject({ key: previewFileKey, body: previewFile.buffer, contentType: "application/pdf" });
 
       }
 
@@ -472,28 +431,10 @@ if (contentType === "paid") {
 
 
         coverFileKey =
-          `covers/${Date.now()}-${safeCoverFileName}`;
+          `covers/${randomUUID()}-${safeCoverFileName}`;
 
 
-        const coverCommand =
-          new PutObjectCommand({
-
-            Bucket:
-              process.env.B2_BUCKET_NAME,
-
-            Key:
-              coverFileKey,
-
-            Body:
-              coverFile.buffer,
-
-            ContentType:
-              coverFile.mimetype
-
-          });
-
-
-        await s3.send(coverCommand);
+        await uploadPrivateObject({ key: coverFileKey, body: coverFile.buffer, contentType: coverFile.mimetype });
 
       }
 
@@ -541,6 +482,15 @@ priceCurrency:
           fileUrl:
             mainFileKey,
 
+          fileName:
+            safeMainFileName,
+
+          fileType:
+            mainFile.mimetype,
+
+          fileSizeBytes:
+            mainFile.size,
+
 
           // Preview
           previewEnabled:
@@ -556,29 +506,6 @@ priceCurrency:
           // Cover
           coverImageUrl:
             coverFileKey,
-
-
-          // Creator
-          ownerId:
-            req.user.id,
-
-
-          // Social links
-          socialLinks: {
-
-            tiktok:
-              tiktok || "",
-
-            facebook:
-              facebook || "",
-
-            youtube:
-              youtube || "",
-
-            other:
-              other || ""
-
-          }
 
         });
 
@@ -602,61 +529,12 @@ priceCurrency:
         content
 
       });
-
-
     } catch (error) {
-
-      console.error(
-        "ADMIN UPLOAD ERROR:",
-        error
-      );
-
-
-      res.status(500).json({
-
-        message:
-          "Content upload failed",
-
-        error:
-          error.message
-
-      });
-
+      throw error;
     }
 
   }
 
 );
 
-// ==================================================
-// GET ALL CONTENT FOR SUPER ADMIN
-// ==================================================
-
-router.get("/", auth, admin, async (req, res) => {
-  try {
-
-    const contents = await Content.find()
-      .populate("ownerId", "name email role")
-      .sort({ createdAt: -1 });
-
-    res.json(contents);
-
-  } catch (error) {
-
-    console.error(
-      "GET ADMIN CONTENT ERROR:",
-      error
-    );
-
-    res.status(500).json({
-      message: "Failed to retrieve content"
-    });
-
-  }
-});
-
-// ==================================================
-// EXPORT ROUTER
-// ==================================================
-
-module.exports = router;
+export default router;

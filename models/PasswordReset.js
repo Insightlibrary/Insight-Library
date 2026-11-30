@@ -1,4 +1,4 @@
-const mongoose = require("mongoose");
+import mongoose from "mongoose";
 
 const passwordResetSchema = new mongoose.Schema({
 
@@ -19,9 +19,8 @@ type: Date,
 required: true
 }
 
-});
+}, { timestamps: true });
 
-module.exports = mongoose.model(
-"PasswordReset",
-passwordResetSchema
-);
+passwordResetSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+const PasswordReset = mongoose.models.PasswordReset || mongoose.model("PasswordReset", passwordResetSchema);
+export default PasswordReset;

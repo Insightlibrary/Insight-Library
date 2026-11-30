@@ -1,7 +1,7 @@
-const express = require("express");
+import express from "express";
 
-const Content = require("../models/Content");
-const getExchangeRate = require("../config/exchangeRates");
+import Content from "../models/Content.js";
+import getExchangeRate from "../config/exchangeRates.js";
 
 const router = express.Router();
 
@@ -183,23 +183,10 @@ router.get("/convert/:contentId", async (req, res) => {
 
 
   } catch (error) {
-
-    console.error(
-      "CURRENCY CONVERSION ERROR:",
-      error.message
-    );
-
-
-    res.status(500).json({
-
-      message:
-        "Currency conversion failed"
-
-    });
-
+    throw error;
   }
 
 });
 
 
-module.exports = router;
+export default router;

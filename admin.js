@@ -215,23 +215,6 @@ if (
 
 
   // ==================================================
-  // GET SOCIAL LINKS
-  // ==================================================
-
-  const tiktok =
-    document.getElementById("tiktok").value.trim();
-
-  const facebook =
-    document.getElementById("facebook").value.trim();
-
-  const youtube =
-    document.getElementById("youtube").value.trim();
-
-  const other =
-    document.getElementById("other").value.trim();
-
-
-  // ==================================================
   // CREATE FORM DATA
   // ==================================================
 
@@ -327,31 +310,6 @@ formData.append(
     );
 
   }
-
-
-  // ==================================================
-  // SOCIAL LINKS
-  // ==================================================
-
-  formData.append(
-    "tiktok",
-    tiktok
-  );
-
-  formData.append(
-    "facebook",
-    facebook
-  );
-
-  formData.append(
-    "youtube",
-    youtube
-  );
-
-  formData.append(
-    "other",
-    other
-  );
 
 
   // ==================================================
