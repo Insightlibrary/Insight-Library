@@ -273,6 +273,8 @@ if (
 // Mark the purchase as successful
 purchase.status = "successful";
 purchase.paidAt = new Date();
+purchase.deliveryStatus = "pending";
+purchase.deliveryError = "";
 
 await purchase.save();
 
@@ -323,8 +325,14 @@ router.get("/download/:contentId", auth, async (req, res) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.attachment(content.fileUrl.split("/").pop() || "Insight-Library-content");
     await pipeline(file.Body, res);
+    purchase.deliveryStatus = "delivered";
+    purchase.deliveredAt = new Date();
+    purchase.deliveryError = "";
+    await purchase.save();
 
   } catch (error) {
+    // Payment may be successful even when file delivery fails; retain that distinction.
+    await Purchase.updateOne({ userId: req.user.id, contentId: req.params.contentId, status: "successful" }, { $set: { deliveryStatus: "failed", deliveryError: String(error.message || "File delivery failed").slice(0, 1000) } }).catch(() => {});
     throw error;
   }
 });

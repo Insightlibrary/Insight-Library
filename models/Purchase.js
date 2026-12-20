@@ -66,6 +66,11 @@ const purchaseSchema = new mongoose.Schema({
     type: Date
   },
 
+  // Tracks whether the paid file was successfully streamed to the buyer.
+  deliveryStatus: { type: String, enum: ["not-paid", "not-tracked", "pending", "delivered", "failed"], default: "not-paid" },
+  deliveredAt: Date,
+  deliveryError: { type: String, maxlength: 1000, default: "" },
+
   createdAt: {
     type: Date,
     default: Date.now

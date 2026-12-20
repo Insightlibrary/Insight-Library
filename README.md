@@ -39,7 +39,6 @@ Use a private Backblaze B2 bucket and an application key restricted to that buck
 The unfinished creator routes, models, role, and upload metadata have been removed from the application. Existing MongoDB documents and collections are not changed automatically. After taking a MongoDB backup, run this one-time destructive migration if you want to erase the old creator records too:
 
 ```sh
-CONFIRM_CREATOR_DATA_DELETION=true npm run migrate:remove-creators
 ```
 
 It converts existing `creator` user roles to `user`, removes `ownerId` and `socialLinks` from content documents, and drops the three creator-system collections if they exist. Do not run it until you have confirmed the backup.
@@ -53,3 +52,14 @@ It converts existing `creator` user roles to `user`, removes `ownerId` and `soci
 - `/api/currency/*` — content price conversion.
 
 The old experimental post routes, user-management test routes, avatar disk upload, and unused Google OAuth callback have been removed.
+
+
+## Public articles and posts
+
+The homepage now loads public editorial publications from `GET /api/editorial`. Full reading pages use `publication.html?slug=<publication-slug>`. These public routes do not require login. The administrator dashboard at `admin.html` includes an article/post editor, inline image upload, draft/publish controls, edit/delete actions, payment monitoring, and persisted server-error logs. Admin endpoints are protected by the existing JWT and `admin` role.
+
+Editorial body HTML is filtered by a server-side allow-list before storage. Inline and cover images are uploaded to the private B2 bucket and served through the API. The dashboard's transaction table distinguishes Paystack payment status from file-delivery status. Older successful purchases created before delivery tracking are marked `not-tracked`; new purchases are marked `pending` after successful verification and `delivered` after the API finishes streaming the file. A failed stream is marked `failed`. This is server-side delivery evidence, not proof that the buyer opened or saved the file.
+
+### Custom domain later
+
+When you buy a domain, add its exact HTTPS origin to Render's `ALLOWED_ORIGINS` (comma-separated with the existing GitHub Pages origin if both should work), update `FRONTEND_URL` to the deployed site URL, and update `PAYSTACK_CALLBACK_URL` to the new domain's `payment-success.html` page. Update the frontend API constants only if you also move the API away from `https://insight-library.onrender.com`. Configure the domain's DNS and HTTPS with your static frontend host.

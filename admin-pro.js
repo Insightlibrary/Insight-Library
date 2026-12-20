@@ -1,0 +1,84 @@
+// Admin publishing tools. All privileged requests carry the existing JWT.
+const API_ROOT = "https://insight-library.onrender.com/api";
+const token = () => localStorage.getItem("token");
+const authHeaders = () => ({ Authorization: `Bearer ${token()}` });
+const $ = (id) => document.getElementById(id);
+async function api(path, options = {}) {
+  const response = await fetch(`${API_ROOT}${path}`, { ...options, headers: { ...authHeaders(), ...(options.headers || {}) } });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.message || `Request failed (${response.status})`);
+  return data;
+}
+function say(target, message, error = false) { target.textContent = message; target.style.color = error ? "#b42318" : "#187442"; }
+function escapeText(value = "") { return String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]); }
+
+// Require admin authorization early; the API remains the real security boundary.
+if (!token()) { location.href = "login.html?next=admin.html"; }
+
+let publications = [];
+let editingCoverUrl = "";
+async function loadPublications() {
+  const list = $("publicationList");
+  try {
+    publications = await api("/editorial/admin");
+    if (!publications.length) { list.textContent = "No articles or posts yet. Create your first publication above."; }
+    else list.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Title</th><th>Type</th><th>Status</th><th>Updated</th><th>Actions</th></tr></thead><tbody>${publications.map(p => `<tr><td>${escapeText(p.title)}</td><td>${escapeText(p.type)}</td><td><span class="pill ${p.status === "published" ? "success" : ""}">${escapeText(p.status)}</span></td><td>${new Date(p.updatedAt).toLocaleDateString()}</td><td><div class="row-actions"><button class="secondary" data-edit="${p.id}">Edit</button><button class="danger" data-delete="${p.id}">Delete</button></div></td></tr>`).join("")}</tbody></table></div>`;
+    list.querySelectorAll("[data-edit]").forEach(b => b.addEventListener("click", () => editPublication(b.dataset.edit)));
+    list.querySelectorAll("[data-delete]").forEach(b => b.addEventListener("click", () => deletePublication(b.dataset.delete)));
+    $("statPublications").textContent = publications.filter(p => p.status === "published").length;
+  } catch (error) { list.textContent = error.message; }
+}
+function clearEditor() { $("editorialForm").reset(); $("publicationId").value = ""; $("editor").innerHTML = ""; editingCoverUrl = ""; $("editorHeading").textContent = "Create an article or post"; }
+function editPublication(id) {
+  const p = publications.find(item => item.id === id); if (!p) return;
+  $("publicationId").value = p.id; $("publicationTitle").value = p.title; $("publicationExcerpt").value = p.excerpt;
+  $("publicationType").value = p.type; $("publicationStatus").value = p.status; $("editor").innerHTML = p.bodyHtml; editingCoverUrl = p.coverImageUrl || "";
+  $("editorHeading").textContent = "Edit publication"; $("view-editorial").scrollIntoView({ behavior: "smooth" });
+}
+async function deletePublication(id) {
+  if (!confirm("Permanently delete this publication?")) return;
+  try { await api(`/editorial/admin/${id}`, { method: "DELETE" }); await loadPublications(); } catch (error) { alert(error.message); }
+}
+$("editorialForm").addEventListener("submit", async event => {
+  event.preventDefault(); const button = $("savePublication"); const msg = $("editorMessage");
+  const body = { title: $("publicationTitle").value.trim(), excerpt: $("publicationExcerpt").value.trim(), type: $("publicationType").value, status: $("publicationStatus").value, bodyHtml: $("editor").innerHTML, coverImageUrl: editingCoverUrl };
+  if (!$("editor").innerText.trim()) return say(msg, "Write the article or post body first.", true);
+  button.disabled = true; button.textContent = "Saving…";
+  try {
+    const coverFile = $("publicationCover").files[0];
+    if (coverFile) { const form = new FormData(); form.append("image", coverFile); const uploaded = await api("/editorial/admin/image", { method: "POST", body: form }); body.coverImageUrl = uploaded.url; }
+    const id = $("publicationId").value;
+    if (id) await api(`/editorial/admin/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    else await api("/editorial/admin", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    clearEditor(); say(msg, "Publication saved successfully."); await loadPublications();
+  } catch (error) { say(msg, error.message, true); }
+  finally { button.disabled = false; button.textContent = "Save publication"; }
+});
+$("resetEditor").addEventListener("click", clearEditor);
+document.querySelectorAll("[data-command]").forEach(button => button.addEventListener("click", () => { $("editor").focus(); document.execCommand(button.dataset.command, false, button.dataset.value || null); }));
+$("insertImage").addEventListener("click", () => $("inlineImage").click());
+$("inlineImage").addEventListener("change", async event => {
+  const file = event.target.files[0]; if (!file) return;
+  const data = new FormData(); data.append("image", file);
+  try { const result = await api("/editorial/admin/image", { method: "POST", body: data }); $("editor").focus(); document.execCommand("insertHTML", false, `<p><img src="https://insight-library.onrender.com${result.url}" alt="Article image"></p>`); }
+  catch (error) { alert(`Image upload failed: ${error.message}`); } finally { event.target.value = ""; }
+});
+function renderTransactions(rows) {
+  const el = $("transactionTable");
+  if (!rows.length) { el.textContent = "No transactions found."; return; }
+  const successful = rows.filter(r => r.status === "successful"); $("statPaid").textContent = successful.length;
+  el.innerHTML = `<table><thead><tr><th>Buyer</th><th>Resource</th><th>Amount</th><th>Payment</th><th>Delivery</th><th>Paystack reference</th><th>Date</th></tr></thead><tbody>${rows.map(r => `<tr><td>${escapeText(r.buyer)}<br><small>${escapeText(r.email)}</small></td><td>${escapeText(r.content)}</td><td>${escapeText(r.currency)} ${Number(r.amount || 0).toLocaleString()}</td><td><span class="pill ${r.status === "successful" ? "success" : r.status === "failed" ? "failed" : ""}">${escapeText(r.status)}</span></td><td><span class="pill ${r.deliveryStatus === "delivered" ? "success" : r.deliveryStatus === "failed" ? "failed" : ""}">${escapeText(r.deliveryStatus || "not-paid")}</span>${r.deliveryError ? `<br><small>${escapeText(r.deliveryError)}</small>` : ""}</td><td>${escapeText(r.reference)}</td><td>${new Date(r.createdAt).toLocaleString()}</td></tr>`).join("")}</tbody></table>`;
+}
+async function loadTransactions() { try { renderTransactions(await api("/editorial/admin/transactions")); } catch (e) { $("transactionTable").textContent = e.message; } }
+async function loadLogs() {
+  try { const rows = await api("/editorial/admin/logs"); $("statErrors").textContent = rows.length;
+    $("logTable").innerHTML = rows.length ? `<table><thead><tr><th>Time</th><th>Status</th><th>Request</th><th>Message</th><th>Details</th></tr></thead><tbody>${rows.map(r => `<tr><td>${new Date(r.createdAt).toLocaleString()}</td><td>${r.statusCode || "—"}</td><td>${escapeText(r.method || "")} ${escapeText(r.path || "")}</td><td>${escapeText(r.message)}</td><td><details><summary>Stack</summary><pre style="white-space:pre-wrap;max-width:350px">${escapeText(r.stack || "No stack trace")}</pre></details></td></tr>`).join("")}</tbody></table>` : "No server errors have been recorded.";
+  } catch (e) { $("logTable").textContent = e.message; }
+}
+async function refreshDashboard() { await Promise.all([loadPublications(), loadTransactions(), loadLogs()]); $("overviewRecent").textContent = "Dashboard refreshed. Review successful transactions and any customer reports of missing downloads."; }
+document.querySelectorAll("[data-view]").forEach(button => button.addEventListener("click", () => {
+  document.querySelectorAll("[data-view]").forEach(b => b.classList.toggle("active", b === button));
+  document.querySelectorAll(".view").forEach(v => v.classList.toggle("hidden", v.id !== `view-${button.dataset.view}`));
+}));
+$("refreshDashboard").addEventListener("click", refreshDashboard);
+refreshDashboard();

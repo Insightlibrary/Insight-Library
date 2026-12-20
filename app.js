@@ -7,6 +7,7 @@ import contentRoutes from "./routes/contentRoutes.js";
 import adminContentRoutes from "./routes/adminContentRoutes.js";
 import currencyRoutes from "./routes/currencyRoutes.js";
 import authRoutes from "./routes/authRoutes.js";
+import editorialRoutes from "./routes/editorialRoutes.js";
 import { apiLimiter } from "./middleware/rateLimits.js";
 import { notFoundHandler, errorHandler } from "./middleware/errorHandler.js";
 
@@ -24,6 +25,7 @@ app.get("/", (req, res) => res.json({ success: true, message: "Insight-Library A
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/payments", paymentRoutes);
 app.use("/api/contents", contentRoutes);
+app.use("/api/editorial", editorialRoutes);
 app.use("/api/admin/content", adminContentRoutes);
 app.use("/api/currency", currencyRoutes);
 app.use(notFoundHandler);

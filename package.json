@@ -6,9 +6,8 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "check": "node --check server.js && node --check app.js && node --check index.js && find controllers middleware models routes services config utils scripts -name \"*.js\" -print0 | xargs -0 -n1 node --check",
-    "test": "node --test",
-    "migrate:remove-creators": "node scripts/removeCreatorData.js"
+    "check": "node --check server.js && node --check app.js && node --check index.js && find controllers middleware models routes services config utils -name \"*.js\" -print0 | xargs -0 -n1 node --check",
+    "test": "node --test"
   },
   "keywords": [],
   "author": "",
