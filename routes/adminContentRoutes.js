@@ -8,6 +8,7 @@ import auth from "../middleware/auth.js";
 import admin from "../middleware/admin.js";
 import { uploadLimiter } from "../middleware/rateLimits.js";
 import getExchangeRate from "../config/exchangeRates.js";
+import validateObjectId from "../middleware/validateObjectId.js";
 
 const router = express.Router();
 
@@ -537,4 +538,305 @@ priceCurrency:
 
 );
 
+// ================================================
+// GET ALL MAIN CONTENT FOR ADMIN
+// ================================================
+
+router.get(
+  "/",
+  auth,
+  admin,
+
+  async (req, res, next) => {
+    try {
+
+      const contents = await Content.find({
+        isDeleted: { $ne: true }
+      }).sort({ createdAt: -1 });
+
+      res.status(200).json({
+        success: true,
+        count: contents.length,
+        contents
+      });
+
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+// ================================================
+// EDIT MAIN CONTENT
+// ================================================
+
+router.patch(
+  "/:id",
+  auth,
+  admin,
+  validateObjectId("id"),
+
+  async (req, res, next) => {
+
+    try {
+
+      // 1. Find the existing content.
+      const content = await Content.findOne({
+        _id: req.params.id,
+        isDeleted: { $ne: true }
+      });
+
+      if (!content) {
+        return res.status(404).json({
+          success: false,
+          message: "Content not found"
+        });
+      }
+
+
+      // 2. Extract information from request body.
+      const {
+        title,
+        description,
+        contentType,
+        price,
+        priceCurrency,
+        previewEnabled,
+        previewPages
+      } = req.body;
+
+
+      // 3. Update title.
+      if (title !== undefined) {
+
+        if (
+          typeof title !== "string" ||
+          !title.trim() ||
+          title.length > 180
+        ) {
+          return res.status(400).json({
+            success: false,
+            message: "Invalid content title"
+          });
+        }
+
+        content.title = title.trim();
+      }
+
+
+      // 4. Update description.
+      if (description !== undefined) {
+
+        if (
+          typeof description !== "string" ||
+          !description.trim() ||
+          description.length > 12000
+        ) {
+          return res.status(400).json({
+            success: false,
+            message: "Invalid description"
+          });
+        }
+
+        content.description = description.trim();
+      }
+
+
+      // 5. Update free or paid status.
+      if (contentType !== undefined) {
+
+        if (
+          contentType !== "free" &&
+          contentType !== "paid"
+        ) {
+          return res.status(400).json({
+            success: false,
+            message: "Content must be free or paid"
+          });
+        }
+
+        content.contentType = contentType;
+      }
+
+
+      // 6. Handle free content.
+      if (content.contentType === "free") {
+
+        content.price = 0;
+        content.priceCurrency = "NGN";
+
+      }
+
+
+      // 7. Handle paid content.
+      if (content.contentType === "paid") {
+
+        const newPrice =
+          price !== undefined
+            ? Number(price)
+            : Number(content.price);
+
+        const newCurrency =
+          priceCurrency !== undefined
+            ? priceCurrency
+            : content.priceCurrency;
+
+        const supportedCurrencies = [
+          "NGN",
+          "USD",
+          "GBP",
+          "EUR",
+          "CAD",
+          "AUD",
+          "ZAR"
+        ];
+
+        if (
+          !Number.isFinite(newPrice) ||
+          newPrice <= 0
+        ) {
+          return res.status(400).json({
+            success: false,
+            message: "Paid content requires a valid price"
+          });
+        }
+
+        if (!supportedCurrencies.includes(newCurrency)) {
+          return res.status(400).json({
+            success: false,
+            message: "Unsupported currency"
+          });
+        }
+
+        const exchangeRate = await getExchangeRate(
+          newCurrency,
+          "NGN"
+        );
+
+        const ngnEquivalent = newPrice * exchangeRate;
+
+        if (
+          !Number.isFinite(ngnEquivalent) ||
+          ngnEquivalent < 1500
+        ) {
+          return res.status(400).json({
+            success: false,
+            message: "Paid content must be at least the equivalent of ₦1,500"
+          });
+        }
+
+        content.price = newPrice;
+        content.priceCurrency = newCurrency;
+
+      }
+
+
+      // 8. Update preview settings.
+      if (previewEnabled !== undefined) {
+
+        if (
+          previewEnabled !== true &&
+          previewEnabled !== false &&
+          previewEnabled !== "true" &&
+          previewEnabled !== "false"
+        ) {
+          return res.status(400).json({
+            success: false,
+            message: "Invalid preview setting"
+          });
+        }
+
+        content.previewEnabled =
+          previewEnabled === true ||
+          previewEnabled === "true";
+      }
+
+
+      if (previewPages !== undefined) {
+
+        const pages = Number(previewPages);
+
+        if (
+          !Number.isInteger(pages) ||
+          pages < 0
+        ) {
+          return res.status(400).json({
+            success: false,
+            message: "Preview pages must be a non-negative integer"
+          });
+        }
+
+        content.previewPages = pages;
+      }
+
+
+      // 9. Save changes to MongoDB.
+      await content.save();
+
+
+      // 10. Send updated content to frontend.
+      res.status(200).json({
+        success: true,
+        message: "Content updated successfully",
+        content
+      });
+
+    } catch (error) {
+
+      next(error);
+
+    }
+
+  }
+);
+
+// ================================================
+// DELETE MAIN CONTENT
+// ================================================
+
+router.delete(
+  "/:id",
+  auth,
+  admin,
+  validateObjectId("id"),
+
+  async (req, res, next) => {
+
+    try {
+
+      // Find the existing resource.
+      const content = await Content.findOne({
+        _id: req.params.id,
+        isDeleted: { $ne: true }
+      });
+
+      if (!content) {
+        return res.status(404).json({
+          success: false,
+          message: "Content not found"
+        });
+      }
+
+
+      // Soft delete the resource.
+      content.isDeleted = true;
+      content.deletedAt = new Date();
+
+      await content.save();
+
+
+      // Send success response.
+      res.status(200).json({
+        success: true,
+        message: "Content deleted successfully"
+      });
+
+    } catch (error) {
+
+      next(error);
+
+    }
+
+  }
+);
 export default router;

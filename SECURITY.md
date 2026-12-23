@@ -6,7 +6,7 @@
 - Use a long random `JWT_SECRET` (at least 32 characters). Rotating it invalidates all existing login tokens, so users will need to sign in again.
 - Use a private B2 bucket and a bucket-scoped application key. The frontend receives neither B2 credentials nor Paystack's secret key.
 - Restrict MongoDB network access to the API's required connections and use a database user with only the necessary database permissions.
-- Configure `ALLOWED_ORIGINS` to the exact GitHub Pages origin: `https://insightlibrary.github.io`.
+- Configure `ALLOWED_ORIGINS` to the exact Cloudflare Pages origin (for example, `https://insight-library.pages.dev`). Keep the previous GitHub Pages origin only during migration if it is still needed.
 
 ## Authentication and payments
 

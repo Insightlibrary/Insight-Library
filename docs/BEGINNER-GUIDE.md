@@ -4,7 +4,7 @@
 
 Think of the frontend as the shop window and the backend as the locked office behind the shop.
 
-- The frontend is the HTML, CSS, and browser JavaScript hosted on GitHub Pages.
+- The frontend is the HTML, CSS, and browser JavaScript hosted on Cloudflare Pages.
 - The backend is the Node.js/Express program hosted on Render.
 - MongoDB stores users, content details, and purchase records.
 - Backblaze B2 stores the actual uploaded files.
@@ -69,6 +69,6 @@ The browser never receives the B2 application key or a permanent public file URL
 3. In Termux, run `npm ci` to install the exact dependency versions from `package-lock.json`.
 4. Create `.env` from `.env.example` and enter your own development credentials. Never commit `.env`.
 5. Run `npm run check` for JavaScript syntax checks and `npm test` for the included unit tests.
-6. Run `npm run dev` to start the local API. The deployed GitHub Pages frontend still uses the Render URL unless you deliberately change its API base for local testing.
+6. Run `npm run dev` to start the local API. The deployed Cloudflare Pages frontend still uses the Render URL unless you deliberately change its API base for local testing.
 
 A useful learning order is: `server.js` → `app.js` → `routes/authRoutes.js` → `controllers/authController.js` → `services/authService.js` → `models/User.js`. Then follow the same request path for content upload and payment.

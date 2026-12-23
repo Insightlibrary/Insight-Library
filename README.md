@@ -1,6 +1,6 @@
 # Insight-Library
 
-Insight-Library is a GitHub Pages frontend backed by one Node.js/Express API hosted on Render. Browser code calls the Render API at `https://insight-library.onrender.com`; it does not connect directly to MongoDB, Paystack, or Backblaze B2.
+Insight-Library is being upgraded to a Cloudflare Pages frontend backed by one Node.js/Express API hosted on Render. Browser code calls the Render API at `https://insight-library.onrender.com`; it does not connect directly to MongoDB, Paystack, or Backblaze B2.
 
 ## Backend layout
 
@@ -30,9 +30,9 @@ Use Node.js 20 or newer. Never upload `.env` or put private keys in frontend Jav
 
 ## Render configuration
 
-The Render service name is intentionally kept as `Insight-Library` so the existing `insight-library.onrender.com` address remains the expected API host. Configure the variables from `.env.example` in Render's Environment page. Required production values are `MONGO_URI`, `JWT_SECRET` (at least 32 characters), `PAYSTACK_SECRET_KEY`, `B2_KEY_ID`, `B2_APPLICATION_KEY`, and `B2_BUCKET_NAME`. Set `ALLOWED_ORIGINS=https://insightlibrary.github.io`. Set `FRONTEND_URL=https://insightlibrary.github.io/Insight-Library` for password reset links.
+The Render service name is intentionally kept as `Insight-Library` so the existing `insight-library.onrender.com` address remains the expected API host. Configure the variables from `.env.example` in Render's Environment page. Required production values are `MONGO_URI`, `JWT_SECRET` (at least 32 characters), `PAYSTACK_SECRET_KEY`, `B2_KEY_ID`, `B2_APPLICATION_KEY`, and `B2_BUCKET_NAME`. After Cloudflare Pages deployment, set `ALLOWED_ORIGINS` to your exact `pages.dev` origin (retain the GitHub Pages origin temporarily if still needed) and set `FRONTEND_URL` to the Cloudflare Pages site root for password reset links. See `CLOUDFLARE-DEPLOYMENT.md`.
 
-Use a private Backblaze B2 bucket and an application key restricted to that bucket with only the read/write permissions this API needs. The browser must never receive B2 or Paystack secret keys. Configure Paystack's callback URL as the GitHub Pages `payment-success.html` page.
+Use a private Backblaze B2 bucket and an application key restricted to that bucket with only the read/write permissions this API needs. The browser must never receive B2 or Paystack secret keys. Configure Paystack's callback URL as the Cloudflare Pages `payment-success.html` page.
 
 ## Creator-system database cleanup
 
@@ -56,10 +56,22 @@ The old experimental post routes, user-management test routes, avatar disk uploa
 
 ## Public articles and posts
 
-The homepage now loads public editorial publications from `GET /api/editorial`. Full reading pages use `publication.html?slug=<publication-slug>`. These public routes do not require login. The administrator dashboard at `admin.html` includes an article/post editor, inline image upload, draft/publish controls, edit/delete actions, payment monitoring, and persisted server-error logs. Admin endpoints are protected by the existing JWT and `admin` role.
+The homepage now loads public editorial publications from `GET /api/editorial`. Full reading pages use `/articles/<publication-slug>/` on Cloudflare Pages, where a Pages Function returns complete SEO-ready HTML. These public routes do not require login. The administrator dashboard at `admin.html` includes an article/post editor, inline image upload, draft/publish controls, edit/delete actions, payment monitoring, and persisted server-error logs. Admin endpoints are protected by the existing JWT and `admin` role.
 
 Editorial body HTML is filtered by a server-side allow-list before storage. Inline and cover images are uploaded to the private B2 bucket and served through the API. The dashboard's transaction table distinguishes Paystack payment status from file-delivery status. Older successful purchases created before delivery tracking are marked `not-tracked`; new purchases are marked `pending` after successful verification and `delivered` after the API finishes streaming the file. A failed stream is marked `failed`. This is server-side delivery evidence, not proof that the buyer opened or saved the file.
 
 ### Custom domain later
 
-When you buy a domain, add its exact HTTPS origin to Render's `ALLOWED_ORIGINS` (comma-separated with the existing GitHub Pages origin if both should work), update `FRONTEND_URL` to the deployed site URL, and update `PAYSTACK_CALLBACK_URL` to the new domain's `payment-success.html` page. Update the frontend API constants only if you also move the API away from `https://insight-library.onrender.com`. Configure the domain's DNS and HTTPS with your static frontend host.
+When you buy a domain, add its exact HTTPS origin to Render's `ALLOWED_ORIGINS` (comma-separated with the existing Cloudflare Pages origin if both should work), update `FRONTEND_URL` to the deployed site URL, and update `PAYSTACK_CALLBACK_URL` to the new domain's `payment-success.html` page. Update the frontend API constants only if you also move the API away from `https://insight-library.onrender.com`. Configure the domain's DNS and HTTPS with your static frontend host.
+
+
+## Build and test
+
+```sh
+npm ci
+npm run build:site
+npm run check
+npm test
+```
+
+The frontend build uses a whitelist and does not copy backend source or secrets into `dist`.

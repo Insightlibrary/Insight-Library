@@ -26,7 +26,7 @@ services:
       - key: B2_REGION
         value: us-east-005
       - key: PAYSTACK_CALLBACK_URL
-        value: https://insightlibrary.github.io/Insight-Library/payment-success.html
+        value: https://insight-library.pages.dev/payment-success.html
       - key: EXCHANGE_RATE_API_KEY
         sync: false
       - key: GOOGLE_CLIENT_ID
@@ -40,6 +40,6 @@ services:
       - key: EMAIL_USER
         sync: false
       - key: FRONTEND_URL
-        value: https://insightlibrary.github.io/Insight-Library
+        value: https://insight-library.pages.dev
       - key: ALLOWED_ORIGINS
-        value: https://insightlibrary.github.io
+        value: https://insight-library.pages.dev,https://insightlibrary.github.io

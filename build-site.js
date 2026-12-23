@@ -1,0 +1,22 @@
+import fs from "node:fs/promises";
+import path from "node:path";
+
+// Whitelist browser files. Never copy backend source, .env files, tests or docs into the public site.
+const files = [
+  "index.html", "about.html", "contact.html", "content.html", "copyright.html",
+  "Disclaimer.html", "privacy.html", "terms.html", "login.html", "register.html",
+  "forgot-password.html", "reset-password.html", "account.html", "purchases.html",
+  "payment-success.html", "publication.html", "admin.html",
+  "account.js", "admin.js", "admin-pro.js", "content.js", "editorial-home.js",
+  "payment-success.js", "purchases.js", "publication.js", "script.js",
+  "index.css", "professional.css", "insight-library-icon.svg", "insight-library-logo.svg",
+  "logo.jpg", "search-icon.png", "text background.jpg"
+];
+const output = path.resolve("dist");
+await fs.rm(output, { recursive: true, force: true });
+await fs.mkdir(output, { recursive: true });
+for (const file of files) {
+  try { await fs.copyFile(path.resolve(file), path.join(output, file)); }
+  catch (error) { if (error.code !== "ENOENT") throw error; }
+}
+console.log(`Prepared Cloudflare Pages site in ${output} (${files.length} whitelisted paths checked).`);

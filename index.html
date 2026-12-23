@@ -16,6 +16,13 @@
   >
 
   <title>Insight Library | Discover. Learn. Grow.</title>
+  <link rel="icon" href="insight-library-icon.svg" type="image/svg+xml">
+  <link rel="canonical" href="https://insight-library.pages.dev/">
+  <meta property="og:site_name" content="Insight Library">
+  <meta property="og:title" content="Insight Library | Discover. Learn. Grow.">
+  <meta property="og:description" content="Discover practical articles, posts and digital resources to help you learn and grow.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://insight-library.pages.dev/insight-library-logo.svg">
 
   <link
     rel="stylesheet"
@@ -56,21 +63,6 @@
         >
 
       </a>
-
-
-      <!-- SITE NAME -->
-
-      <div class="l-text">
-
-        <span class="span1">
-          Insight
-        </span>
-
-        <span class="span2">
-          Library
-        </span>
-
-      </div>
 
 
       <!-- SEARCH BUTTON -->
@@ -127,8 +119,9 @@
   </a>
 
   <button
-    id="logout-btn"
+    id="header-logout-btn"
     type="button"
+    class="account-sidebar-btn"
   >
     Sign Out
   </button>
@@ -225,6 +218,84 @@
     </nav>
 
 
+<!-- ==========================================
+     PROFESSIONAL SIDEBAR ACCOUNT SECTION
+=========================================== -->
+
+<section class="sidebar-account-panel" id="sidebar-account-panel">
+
+  <!-- Account heading -->
+  <div class="sidebar-account-heading">
+    <span class="account-heading-icon">👤</span>
+    <span>YOUR ACCOUNT</span>
+  </div>
+
+  <!-- Logged-in user profile -->
+  <div class="sidebar-user-profile" id="sidebar-user-profile">
+
+    <div class="sidebar-user-avatar" id="sidebar-user-avatar">
+      U
+    </div>
+
+    <div class="sidebar-user-details">
+
+      <strong id="sidebar-account-name">
+        Welcome
+      </strong>
+
+      <span id="sidebar-account-status">
+        Guest account
+      </span>
+
+    </div>
+
+  </div>
+
+  <!-- Account navigation -->
+  <nav class="sidebar-account-links" id="sidebar-account-links">
+
+    <a href="account.html" class="sidebar-account-link">
+      <span class="sidebar-link-icon">◉</span>
+      <span>My Account</span>
+      <span class="sidebar-link-arrow">›</span>
+    </a>
+
+    <a href="purchases.html" class="sidebar-account-link">
+      <span class="sidebar-link-icon">▤</span>
+      <span>My Purchases</span>
+      <span class="sidebar-link-arrow">›</span>
+    </a>
+
+  </nav>
+
+  <!-- Sign out -->
+  <button
+    type="button"
+    id="logout-btn"
+    class="sidebar-signout-btn"
+  >
+    <span>↪</span>
+    Sign Out
+  </button>
+
+  <!-- Shown when visitor is not logged in -->
+  <div class="sidebar-guest-actions" id="sidebar-guest-actions">
+
+    <a href="login.html" class="sidebar-guest-login">
+      Login to Your Account
+    </a>
+
+    <a href="register.html" class="sidebar-guest-register">
+      Create an Account
+    </a>
+
+  </div>
+
+</section>
+
+
+
+ 
     <div class="sidebar-account">
 
       <a

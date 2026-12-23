@@ -8,110 +8,64 @@ function toggle(x) {
 
 }
 // ================================
-// SEARCH CONTENT
+// SEARCH ACROSS RESOURCES + ARTICLES + POSTS
 // ================================
-
 const searchInput = document.getElementById("searchInput");
 const resultsDiv = document.getElementById("results");
-
 let allContents = [];
+let allPublications = [];
+let searchReady = false;
 
-
-// Load contents for search
-async function loadSearchContents() {
-
+async function loadSearchData() {
+  if (!searchInput || !resultsDiv) return;
   try {
-
-    const response = await fetch(
-      "https://insight-library.onrender.com/api/contents"
-    );
-
-    if (!response.ok) {
-      throw new Error("Failed to load contents");
-    }
-
-    allContents = await response.json();
-
+    const [resourceResponse, publicationResponse] = await Promise.all([
+      fetch("https://insight-library.onrender.com/api/contents"),
+      fetch("https://insight-library.onrender.com/api/editorial")
+    ]);
+    if (!resourceResponse.ok || !publicationResponse.ok) throw new Error("Search data could not be loaded");
+    const [resources, publications] = await Promise.all([resourceResponse.json(), publicationResponse.json()]);
+    allContents = Array.isArray(resources) ? resources : [];
+    allPublications = Array.isArray(publications) ? publications : [];
+    searchReady = true;
+    if (searchInput.value.trim()) renderSearchResults(searchInput.value);
   } catch (error) {
-
-    console.error("Search content error:", error);
-
+    console.error("Search data error:", error);
+    resultsDiv.innerHTML = '<p class="search-status">Search is temporarily unavailable. Please try again shortly.</p>';
   }
-
 }
 
+function renderSearchResults(rawQuery) {
+  const query = String(rawQuery || "").trim().toLocaleLowerCase();
+  if (!query) { resultsDiv.innerHTML = ""; return; }
+  if (!searchReady) { resultsDiv.innerHTML = '<p class="search-status">Loading search results…</p>'; return; }
 
-loadSearchContents();
-
-
-// Search when user types
-if (searchInput && resultsDiv) searchInput.addEventListener("input", () => {
-
-  const query = searchInput.value
-    .trim()
-    .toLowerCase();
-
-
-  // Clear results when search is empty
-  if (query.length === 0) {
-
-    resultsDiv.innerHTML = "";
-
+  const resourceResults = allContents.filter(item => `${item.title || ""} ${item.description || ""}`.toLocaleLowerCase().includes(query)).map(item => ({
+    kind: "Digital resource", title: item.title || "Untitled resource", description: item.description || "",
+    href: `content.html?id=${encodeURIComponent(item._id)}`, price: item.contentType === "free" ? "Free" : `${item.priceCurrency || "NGN"} ${Number(item.price || 0).toLocaleString()}`
+  }));
+  const publicationResults = allPublications.filter(item => `${item.title || ""} ${item.excerpt || ""}`.toLocaleLowerCase().includes(query)).map(item => ({
+    kind: item.type === "post" ? "Post" : "Article", title: item.title || "Untitled publication", description: item.excerpt || "",
+    href: `articles/${encodeURIComponent(item.slug)}/`, price: ""
+  }));
+  const matches = [...publicationResults, ...resourceResults];
+  if (!matches.length) {
+    resultsDiv.innerHTML = `<div class="search-empty"><strong>No matching results</strong><p>Try another title, topic or keyword.</p></div>`;
     return;
-
   }
+  resultsDiv.innerHTML = `<p class="search-count">${matches.length} result${matches.length === 1 ? "" : "s"} found</p>` + matches.map(item => `
+    <article class="unified-search-result">
+      <div class="unified-search-result-top"><span class="search-kind search-kind-${item.kind.toLowerCase().replace(/\s+/g,"-")}">${escapeHTML(item.kind)}</span>${item.price ? `<span class="search-price">${escapeHTML(item.price)}</span>` : ""}</div>
+      <h3><a href="${item.href}">${escapeHTML(item.title)}</a></h3>
+      <p>${escapeHTML(item.description.slice(0, 190))}${item.description.length > 190 ? "…" : ""}</p>
+      <a class="search-open-link" href="${item.href}">${item.kind === "Digital resource" ? "View resource" : "Read full publication"} →</a>
+    </article>`).join("");
+}
 
-
-  // Find matching contents
-  const matchingContents = allContents.filter(content => {
-
-    const title = content.title
-      ? content.title.toLowerCase()
-      : "";
-
-    const description = content.description
-      ? content.description.toLowerCase()
-      : "";
-
-
-    return (
-      title.includes(query) ||
-      description.includes(query)
-    );
-
-  });
-
-
-  // No results
-  if (matchingContents.length === 0) {
-
-    resultsDiv.innerHTML = `
-      <div class="result-item">
-        <p>No content found.</p>
-      </div>
-    `;
-
-    return;
-
-  }
-
-
-  // Display search results
-  resultsDiv.innerHTML = matchingContents.map(content => {
-
-    return `
-      <div class="result-item">
-
-        <a href="content.html?id=${encodeURIComponent(content._id)}">
-          ${escapeHTML(content.title || "Untitled resource")}
-        </a>
-
-      </div>
-    `;
-
-  }).join("");
-
-});
+if (searchInput && resultsDiv) {
+  searchInput.addEventListener("input", () => renderSearchResults(searchInput.value));
+  loadSearchData();
+}
 
 // ==================================================
 // LOAD AND DISPLAY THE PUBLISHED LIBRARY
@@ -407,9 +361,12 @@ async function downloadFreeContent(contentId) {
     );
   }
 }
-// ================================
-// ACCOUNT / LOGGED-IN USERs
-// ================================
+
+// =====================================================
+// INSIGHT LIBRARY ACCOUNT MANAGEMENT
+// =====================================================
+
+// Get account elements from the HTML.
 
 const accountButton =
   document.getElementById("account-btn");
@@ -417,16 +374,171 @@ const accountButton =
 const accountGreeting =
   document.getElementById("account-greeting");
 
+const accountMenu =
+  document.getElementById("account-menu");
+
+const accountMenuName =
+  document.getElementById("account-menu-name");
+
+// Header sign-out button.
+const headerLogoutButton =
+  document.getElementById("header-logout-btn");
+
+// Sidebar sign-out button.
+const logoutButton =
+  document.getElementById("logout-btn");
+
+// Sidebar profile elements.
+const sidebarAccountName =
+  document.getElementById("sidebar-account-name");
+
+const sidebarAccountStatus =
+  document.getElementById("sidebar-account-status");
+
+const sidebarUserAvatar =
+  document.getElementById("sidebar-user-avatar");
+
+const sidebarAccountLinks =
+  document.getElementById("sidebar-account-links");
+
+const sidebarGuestActions =
+  document.getElementById("sidebar-guest-actions");
+
+const sidebarUserProfile =
+  document.getElementById("sidebar-user-profile");
+
+
+// =====================================================
+// DISPLAY GUEST ACCOUNT
+// =====================================================
+
+function displayGuestAccount() {
+
+  // Header greeting.
+  if (accountGreeting) {
+    accountGreeting.textContent = "Hi";
+  }
+
+  if (accountMenuName) {
+    accountMenuName.textContent = "Welcome";
+  }
+
+  // Sidebar profile.
+  if (sidebarAccountName) {
+    sidebarAccountName.textContent = "Welcome, Guest";
+  }
+
+  if (sidebarAccountStatus) {
+    sidebarAccountStatus.textContent = "Sign in to your account";
+  }
+
+  if (sidebarUserAvatar) {
+    sidebarUserAvatar.textContent = "G";
+  }
+
+  // Hide account-only links.
+  if (sidebarAccountLinks) {
+    sidebarAccountLinks.style.display = "none";
+  }
+
+  // Hide profile information.
+  if (sidebarUserProfile) {
+    sidebarUserProfile.style.display = "none";
+  }
+
+  // Show login and registration.
+  if (sidebarGuestActions) {
+    sidebarGuestActions.style.display = "flex";
+  }
+
+  // Hide sign-out buttons.
+  if (logoutButton) {
+    logoutButton.style.display = "none";
+  }
+
+  if (headerLogoutButton) {
+    headerLogoutButton.style.display = "none";
+  }
+}
+
+
+// =====================================================
+// DISPLAY LOGGED-IN ACCOUNT
+// =====================================================
+
+function displayLoggedInAccount(user) {
+
+  const fullName =
+    typeof user.name === "string" && user.name.trim()
+      ? user.name.trim()
+      : "Library Member";
+
+  // Extract first name.
+  const firstName =
+    fullName.split(/\s+/)[0];
+
+  // Update header greeting.
+  if (accountGreeting) {
+    accountGreeting.textContent = `Hi, ${firstName}`;
+  }
+
+  if (accountMenuName) {
+    accountMenuName.textContent = fullName;
+  }
+
+  // Update sidebar profile.
+  if (sidebarAccountName) {
+    sidebarAccountName.textContent = fullName;
+  }
+
+  if (sidebarAccountStatus) {
+    sidebarAccountStatus.textContent = "Insight Library Member";
+  }
+
+  // Create avatar from the user's first initial.
+  if (sidebarUserAvatar) {
+    sidebarUserAvatar.textContent =
+      firstName.charAt(0).toUpperCase();
+  }
+
+  // Show profile and account links.
+  if (sidebarUserProfile) {
+    sidebarUserProfile.style.display = "flex";
+  }
+
+  if (sidebarAccountLinks) {
+    sidebarAccountLinks.style.display = "flex";
+  }
+
+  // Hide guest buttons.
+  if (sidebarGuestActions) {
+    sidebarGuestActions.style.display = "none";
+  }
+
+  // Show sign-out buttons.
+  if (logoutButton) {
+    logoutButton.style.display = "flex";
+  }
+
+  if (headerLogoutButton) {
+    headerLogoutButton.style.display = "block";
+  }
+}
+
+
+// =====================================================
+// LOAD LOGGED-IN USER FROM BACKEND
+// =====================================================
+
 async function loadLoggedInUser() {
 
   const token =
     localStorage.getItem("token");
 
-  // User is not logged in
+  // No token means visitor is not logged in.
   if (!token) {
 
-    accountGreeting.textContent =
-      "Hi";
+    displayGuestAccount();
 
     return;
   }
@@ -437,31 +549,23 @@ async function loadLoggedInUser() {
       "https://insight-library.onrender.com/api/v1/auth/me",
       {
         headers: {
-          "Authorization":
-            `Bearer ${token}`
+          Authorization: `Bearer ${token}`
         }
       }
     );
 
+    // Invalid or expired token.
     if (!response.ok) {
 
-      accountGreeting.textContent =
-        "Hi";
+      displayGuestAccount();
 
       return;
     }
 
-    const user =
-      await response.json();
+    const user = await response.json();
 
-    const firstName =
-  user.name.trim().split(" ")[0];
-
-accountGreeting.textContent =
-  `Hi, ${firstName}`;
-
-accountMenuName.textContent =
-  user.name;
+    // Display authenticated user.
+    displayLoggedInAccount(user);
 
   } catch (error) {
 
@@ -470,71 +574,113 @@ accountMenuName.textContent =
       error
     );
 
-    accountGreeting.textContent =
-      "Hi";
+    // Avoid treating a network error as a logout.
+    if (localStorage.getItem("token")) {
+
+      if (sidebarAccountName) {
+        sidebarAccountName.textContent = "Account";
+      }
+
+      if (sidebarAccountStatus) {
+        sidebarAccountStatus.textContent =
+          "Account information unavailable";
+      }
+    }
   }
+}
+
+
+// Load account information when page opens.
+loadLoggedInUser();
+
+
+// =====================================================
+// OPEN AND CLOSE HEADER ACCOUNT MENU
+// =====================================================
+
+if (accountButton && accountMenu) {
+
+  accountButton.addEventListener("click", () => {
+
+    accountMenu.classList.toggle("active");
+
+  });
+
+  // Close dropdown when clicking outside.
+  document.addEventListener("click", (event) => {
+
+    if (
+      !accountButton.contains(event.target) &&
+      !accountMenu.contains(event.target)
+    ) {
+
+      accountMenu.classList.remove("active");
+
+    }
+
+  });
 
 }
 
-loadLoggedInUser();
 
-// ================================
-// ACCOUNT MENU
-// ================================
+// =====================================================
+// PROFESSIONAL SIGN-OUT CONFIRMATION
+// =====================================================
 
-const accountMenu =
-  document.getElementById("account-menu");
+function confirmSignOut() {
 
-const accountMenuName =
-  document.getElementById("account-menu-name");
+  // Ask user before removing authentication.
+  const confirmed = window.confirm(
+    "Are you sure you want to sign out of your Insight Library account?"
+  );
 
-const logoutButton =
-  document.getElementById("logout-btn");
+  // User selected Cancel.
+  if (!confirmed) {
 
+    return;
 
-// OPEN / CLOSE ACCOUNT MENU
+  }
 
-accountButton.addEventListener("click", () => {
+  // User confirmed sign-out.
+  localStorage.removeItem("token");
 
-  accountMenu.classList.toggle("active");
+  // Clear pending purchase information.
+  localStorage.removeItem("pendingContentId");
 
-});
-
-
-// CLOSE MENU WHEN CLICKING OUTSIDE
-
-document.addEventListener("click", (event) => {
-
-  if (
-    !accountButton.contains(event.target) &&
-    !accountMenu.contains(event.target)
-  ) {
+  // Close account dropdown.
+  if (accountMenu) {
 
     accountMenu.classList.remove("active");
 
   }
 
-});
-
-// ================================
-// SIGN OUT
-// ================================
-
-logoutButton.addEventListener("click", () => {
-
-  // Remove the login token
-  localStorage.removeItem("token");
-
-  // Remove any pending purchase
-  localStorage.removeItem("pendingContentId");
-
-  // Close the account menu
-  accountMenu.classList.remove("active");
-
-  // Return to the homepage
+  // Return to homepage.
   window.location.href = "index.html";
 
-});
+}
+
+
+// Attach sign-out event to sidebar button.
+if (logoutButton) {
+
+  logoutButton.addEventListener(
+    "click",
+    confirmSignOut
+  );
+
+}
+
+
+// Attach sign-out event to header dropdown button.
+if (headerLogoutButton) {
+
+  headerLogoutButton.addEventListener(
+    "click",
+    confirmSignOut
+  );
+
+}
+
 
 // ================================
 // BUYER CURRENCY SELECTION

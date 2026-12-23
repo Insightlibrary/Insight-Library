@@ -42,22 +42,28 @@ export async function requestPasswordReset(email) {
   const tokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
   await PasswordReset.deleteMany({ userId: user._id });
   await PasswordReset.create({ userId: user._id, token: tokenHash, expiresAt: new Date(Date.now() + 15 * 60 * 1000) });
-  const frontend = process.env.FRONTEND_URL || "https://insightlibrary.github.io/Insight-Library";
-  const resetLink = `${frontend.replace(/\/$/, "")}/reset-password.html?token=${rawToken}`;
+  const frontend = process.env.FRONTEND_URL || "https://insight-library.pages.dev";
+  const resetLink = `${frontend.replace(/\/$/, "")}/reset-password.html?token=${encodeURIComponent(rawToken)}`;
   const safeName = String(user.name || "there").replace(/[&<>"']/g, "");
-  await sendGmail({ to: user.email, subject: "Reset your Insight-Library password", html: `<h2>Password Reset</h2><p>Hello ${safeName},</p><p>Use this link within 15 minutes:</p><p><a href="${resetLink}">Reset password</a></p><p>If you did not request this, ignore this email.</p>` });
+  try {
+    await sendGmail({ to: user.email, subject: "Reset your Insight-Library password", html: `<h2>Password Reset</h2><p>Hello ${safeName},</p><p>Use this link within 15 minutes. It can only be used once:</p><p><a href="${resetLink}">Reset password</a></p><p>If you did not request this, ignore this email.</p>` });
+  } catch (error) {
+    await PasswordReset.deleteMany({ userId: user._id });
+    throw error;
+  }
   return generic;
 }
 
 export async function resetPassword({ token, newPassword }) {
   if (typeof token !== "string" || !token || typeof newPassword !== "string" || newPassword.length < 8 || newPassword.length > 128) { const error = new Error("A valid reset token and password (8–128 characters) are required"); error.statusCode = 400; throw error; }
   const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
-  const reset = await PasswordReset.findOne({ token: tokenHash, expiresAt: { $gt: new Date() } });
-  if (!reset) { const error = new Error("Invalid or expired reset link"); error.statusCode = 400; throw error; }
+  // Atomically consume the one-time token so simultaneous requests cannot reuse it.
+  const reset = await PasswordReset.findOneAndDelete({ token: tokenHash, expiresAt: { $gt: new Date() } });
+  if (!reset) { const error = new Error("This reset link is invalid, expired, or has already been used. Request a new one."); error.statusCode = 400; throw error; }
   const user = await User.findById(reset.userId);
-  if (!user) { await PasswordReset.deleteOne({ _id: reset._id }); const error = new Error("Invalid or expired reset link"); error.statusCode = 400; throw error; }
+  if (!user) { const error = new Error("This reset link is invalid, expired, or has already been used. Request a new one."); error.statusCode = 400; throw error; }
   user.password = await bcrypt.hash(newPassword, 12);
   await user.save();
   await PasswordReset.deleteMany({ userId: user._id });
-  return { message: "Password reset successfully" };
+  return { message: "Password reset successfully. You can now sign in with your new password." };
 }

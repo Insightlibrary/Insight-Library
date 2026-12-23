@@ -17,6 +17,12 @@ if (!token()) { location.href = "login.html?next=admin.html"; }
 
 let publications = [];
 let editingCoverUrl = "";
+let recommendationResources = [];
+async function loadRecommendationResources() {
+  const select = $("resourceRecommendation"); if (!select) return;
+  try { recommendationResources = await api("/contents"); select.innerHTML = '<option value="">Choose a resource to recommend…</option>' + recommendationResources.map(item => `<option value="${escapeText(item._id)}">${escapeText(item.title)} (${item.contentType === "free" ? "Free" : "Paid"})</option>`).join(""); }
+  catch (error) { select.innerHTML = '<option value="">Resources could not be loaded</option>'; }
+}
 async function loadPublications() {
   const list = $("publicationList");
   try {
@@ -55,6 +61,16 @@ $("editorialForm").addEventListener("submit", async event => {
   finally { button.disabled = false; button.textContent = "Save publication"; }
 });
 $("resetEditor").addEventListener("click", clearEditor);
+$("insertResourceRecommendation")?.addEventListener("click", () => {
+  const id = $("resourceRecommendation").value;
+  const resource = recommendationResources.find(item => String(item._id) === id);
+  if (!resource) { say($("editorMessage"), "Choose a digital resource first.", true); return; }
+  const href = `/content.html?id=${encodeURIComponent(id)}`;
+  const price = resource.contentType === "free" ? "Free resource" : "Paid digital resource";
+  const card = `<p><strong>Recommended resource</strong></p><p><a href="${href}">📘 ${escapeText(resource.title)} — ${price}. View resource details →</a></p>`;
+  $("editor").focus(); document.execCommand("insertHTML", false, card);
+});
+loadRecommendationResources();
 document.querySelectorAll("[data-command]").forEach(button => button.addEventListener("click", () => { $("editor").focus(); document.execCommand(button.dataset.command, false, button.dataset.value || null); }));
 $("insertImage").addEventListener("click", () => $("inlineImage").click());
 $("inlineImage").addEventListener("change", async event => {

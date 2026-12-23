@@ -151,7 +151,7 @@ const paystackData = await initializePaystackTransaction({
   email: user.email,
   amount: paystackAmount,
   currency: buyerCurrency,
-  callback_url: process.env.PAYSTACK_CALLBACK_URL || "https://insightlibrary.github.io/Insight-Library/payment-success.html"
+  callback_url: process.env.PAYSTACK_CALLBACK_URL || "https://insight-library.pages.dev/payment-success.html"
 });
 
 // Save the purchase as pending

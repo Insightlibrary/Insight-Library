@@ -356,7 +356,6 @@ input {
   border-top: 1px solid #edf0f4;
 }
 
-
 .sidebar-register,
 .sidebar-login {
   width: 100%;
@@ -1667,3 +1666,323 @@ input {
 
 /* Professional digital resource cards */
 .content-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(265px,1fr));gap:24px;align-items:stretch}.resource-card{display:flex;flex-direction:column;overflow:hidden;background:#fff;border:1px solid #e6ebf2;border-radius:18px;box-shadow:0 10px 28px rgba(20,40,75,.07);transition:transform .2s ease,box-shadow .2s ease}.resource-card:hover{transform:translateY(-4px);box-shadow:0 18px 38px rgba(20,40,75,.12)}.resource-cover-link{display:block;background:#edf2f8;overflow:hidden}.resource-cover{display:block;width:100%;height:230px;object-fit:cover;object-position:center}.resource-cover-placeholder{display:grid;place-items:center;background:linear-gradient(135deg,#142b50,#2463a7);color:#fff;text-align:center;font-weight:800;letter-spacing:.12em}.resource-card-body{padding:19px;display:flex;flex:1;flex-direction:column}.resource-card-top{display:flex;justify-content:space-between;align-items:center;gap:10px}.resource-type{font-size:.68rem;font-weight:800;letter-spacing:.1em;color:#2563a7}.resource-price{font-size:1.05rem;font-weight:850;color:#102b4e}.resource-card h3{font-size:1.15rem;line-height:1.35;margin:12px 0 8px}.resource-card h3 a{color:#172033}.resource-description{font-size:.9rem;color:#64748b;line-height:1.65;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;min-height:5.8em}.resource-meta{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:9px;margin:16px 0;color:#64748b;font-size:.78rem}.resource-preview{font-weight:750;color:#1d5ca8}.resource-no-preview{color:#94a3b8}.resource-action{width:100%;margin-top:auto;border:0;border-radius:10px;padding:12px 15px;background:#174ea6;color:white;font-weight:750;cursor:pointer}.resource-action:hover{background:#123d83}.empty-library{grid-column:1/-1;padding:44px 20px;text-align:center;background:#fff;border:1px dashed #cbd5e1;border-radius:16px}.empty-library p{color:#64748b}.footer-social-links a{display:inline-block;margin-right:5px;color:#dbeafe}
+
+
+
+
+
+/* =====================================================
+   INSIGHT LIBRARY - PROFESSIONAL SIDEBAR ACCOUNT
+===================================================== */
+
+.sidebar-account-panel {
+  width: 100%;
+  box-sizing: border-box;
+
+  margin-top: 28px;
+  padding: 17px 13px;
+
+  background: #f8fafc;
+
+  border: 1px solid #e5eaf1;
+  border-radius: 15px;
+
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+/* ACCOUNT HEADING */
+
+.sidebar-account-heading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+
+  padding-bottom: 12px;
+
+  border-bottom: 1px solid #e5eaf1;
+
+  color: #64748b;
+
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.3px;
+}
+
+.account-heading-icon {
+  width: 29px;
+  height: 29px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  background: #fff0df;
+  border-radius: 9px;
+
+  font-size: 15px;
+}
+
+/* USER PROFILE */
+
+.sidebar-user-profile {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+
+  min-width: 0;
+}
+
+.sidebar-user-avatar {
+  width: 43px;
+  height: 43px;
+
+  flex-shrink: 0;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border-radius: 50%;
+
+  background: #243653;
+  color: #ffffff;
+
+  font-size: 18px;
+  font-weight: 800;
+
+  text-transform: uppercase;
+}
+
+.sidebar-user-details {
+  min-width: 0;
+
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.sidebar-user-details strong {
+  color: #172033;
+
+  font-size: 14px;
+  font-weight: 750;
+
+  overflow-wrap: anywhere;
+}
+
+.sidebar-user-details span {
+  color: #64748b;
+
+  font-size: 11px;
+  font-weight: 500;
+}
+
+/* ACCOUNT LINKS */
+
+.sidebar-account-links {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.sidebar-account-link {
+  width: 100%;
+  min-height: 43px;
+
+  padding: 0 10px;
+
+  box-sizing: border-box;
+
+  display: flex;
+  align-items: center;
+  gap: 11px;
+
+  color: #344256;
+
+  text-decoration: none;
+
+  border-radius: 9px;
+
+  font-size: 13px;
+  font-weight: 650;
+
+  transition: background 0.2s ease,
+              color 0.2s ease;
+}
+
+.sidebar-account-link:hover {
+  background: #fff0df;
+  color: #d97706;
+}
+
+.sidebar-link-icon {
+  width: 22px;
+
+  color: #64748b;
+
+  font-size: 17px;
+  text-align: center;
+}
+
+.sidebar-link-arrow {
+  margin-left: auto;
+
+  color: #94a3b8;
+
+  font-size: 20px;
+}
+
+/* SIGN OUT BUTTON */
+
+.sidebar-signout-btn {
+  width: 100%;
+  min-height: 43px;
+
+  padding: 10px 12px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+
+  background: #fff1f0;
+
+  border: 1px solid #fee2e2;
+  border-radius: 9px;
+
+  color: #dc2626;
+
+  font-family: inherit;
+
+  font-size: 13px;
+  font-weight: 750;
+
+  cursor: pointer;
+
+  transition: 0.2s ease;
+}
+
+.sidebar-signout-btn:hover {
+  background: #fee2e2;
+  border-color: #fecaca;
+}
+
+.sidebar-signout-btn:active {
+  transform: scale(0.98);
+}
+
+.sidebar-signout-btn:focus-visible,
+.sidebar-account-link:focus-visible {
+  outline: 3px solid #f5a45c;
+  outline-offset: 3px;
+}
+
+/* GUEST ACCOUNT BUTTONS */
+
+.sidebar-guest-actions {
+  display: none;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.sidebar-guest-login,
+.sidebar-guest-register {
+  width: 100%;
+  min-height: 43px;
+
+  box-sizing: border-box;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border-radius: 9px;
+
+  text-decoration: none;
+
+  font-size: 13px;
+  font-weight: 750;
+
+  transition: 0.2s ease;
+}
+
+.sidebar-guest-login {
+  background: #243653;
+  color: #ffffff;
+}
+
+.sidebar-guest-login:hover {
+  background: #344b70;
+}
+
+.sidebar-guest-register {
+  background: #fff0df;
+  color: #c56a12;
+}
+
+.sidebar-guest-register:hover {
+  background: #ffe4c7;
+}
+
+/* =====================================================
+   RESPONSIVE ADJUSTMENTS
+===================================================== */
+
+@media (max-width: 480px) {
+
+  .sidebar-account-panel {
+    margin-top: 20px;
+    padding: 14px 11px;
+    gap: 13px;
+  }
+
+  .sidebar-user-avatar {
+    width: 40px;
+    height: 40px;
+  }
+
+  .sidebar-user-details strong {
+    font-size: 13px;
+  }
+
+  .sidebar-account-link {
+    min-height: 42px;
+    font-size: 12px;
+  }
+
+  .sidebar-signout-btn {
+    min-height: 44px;
+  }
+
+}
+
+/* Respect users who prefer reduced animations */
+
+@media (prefers-reduced-motion: reduce) {
+
+  .sidebar-account-panel *,
+  .sidebar-account-panel *::before,
+  .sidebar-account-panel *::after {
+    transition: none !important;
+  }
+
+}
+
+/* Unified search results: resources, articles and posts */
+.search-count,.search-status{color:#64748b;font-size:.92rem;margin:12px 0}
+.search-empty{padding:22px;border:1px solid #e5eaf2;border-radius:16px;background:#fff;color:#26364b}
+.search-empty p{margin:6px 0 0;color:#64748b}
+.unified-search-result{background:#fff;border:1px solid #e5eaf2;border-radius:16px;padding:18px 20px;margin:12px 0;box-shadow:0 8px 24px rgba(20,35,60,.045)}
+.unified-search-result-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.search-kind{display:inline-flex;padding:5px 10px;border-radius:999px;background:#eaf1ff;color:#214d91;font-size:.72rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase}
+.search-kind-post{background:#e8f7f3;color:#08765e}.search-kind-digital-resource{background:#fff4df;color:#895300}
+.search-price{font-size:.84rem;font-weight:800;color:#14765d}
+.unified-search-result h3{margin:10px 0 6px;font-size:1.08rem}.unified-search-result h3 a{color:#14243b;text-decoration:none}.unified-search-result h3 a:hover{text-decoration:underline}
+.unified-search-result p{margin:0 0 10px;color:#65748a;line-height:1.55}.search-open-link{font-weight:750;color:#2459a6;text-decoration:none;font-size:.9rem}
+
+/* Responsive primary Insight Library wordmark */
+.logo{width:clamp(150px,22vw,220px);flex:0 0 auto}
+.logo img{width:100%;height:auto;max-height:58px;object-fit:contain;border-radius:0}
+@media(max-width:650px){.logo{width:clamp(132px,38vw,178px)}.logo img{width:100%;height:auto;max-height:48px}}

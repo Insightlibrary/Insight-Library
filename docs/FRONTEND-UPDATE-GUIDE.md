@@ -73,7 +73,7 @@ npm test
 npm start
 ```
 
-Then open the GitHub Pages site and test registration, login, password reset, a free download, a paid test-mode checkout, preview viewing, and the purchased download. Use a test resource and Paystack test credentials before any live transaction.
+Then open the deployed public website and test registration, login, password reset, a free download, a paid test-mode checkout, preview viewing, and the purchased download. Use a test resource and Paystack test credentials before any live transaction.
 
 ## 7. Important deployment note
 

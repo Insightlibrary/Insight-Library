@@ -6,8 +6,9 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "check": "node --check server.js && node --check app.js && node --check index.js && find controllers middleware models routes services config utils -name \"*.js\" -print0 | xargs -0 -n1 node --check",
-    "test": "node --test"
+    "check": "node --check server.js && node --check app.js && node --check index.js && node --check build-site.js && find controllers middleware models routes services config utils functions -name \"*.js\" -print0 | xargs -0 -n1 node --check && for file in account.js admin-pro.js admin.js content.js editorial-home.js payment-success.js purchases.js publication.js script.js; do node --check \"$file\"; done",
+    "test": "node --test",
+    "build:site": "node build-site.js"
   },
   "keywords": [],
   "author": "",
