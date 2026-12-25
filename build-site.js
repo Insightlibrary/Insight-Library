@@ -10,7 +10,8 @@ const files = [
   "account.js", "admin.js", "admin-pro.js", "content.js", "editorial-home.js",
   "payment-success.js", "purchases.js", "publication.js", "script.js",
   "index.css", "professional.css", "insight-library-icon.svg", "insight-library-logo.svg",
-  "logo.jpg", "search-icon.png", "text background.jpg"
+  "logo.jpg", "search-icon.png", "text background.jpg",
+"google2d55a1f5fa976ee3.html"
 ];
 const output = path.resolve("dist");
 await fs.rm(output, { recursive: true, force: true });
