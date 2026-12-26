@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101a2c">
+
+  <title>All Articles & Posts | Insight Library</title>
+  <meta name="description" content="Explore all published articles and posts on Insight Library. Discover practical guides, educational insights, useful ideas and new perspectives.">
+  <link rel="canonical" href="https://insight-library.pages.dev/articles.html">
+
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="All Articles & Posts | Insight Library">
+  <meta property="og:description" content="Explore practical guides, educational insights and published articles on Insight Library.">
+  <meta property="og:url" content="https://insight-library.pages.dev/articles.html">
+  <meta property="og:image" content="https://insight-library.pages.dev/insight-library-logo.svg">
+
+  <link rel="icon" href="insight-library-icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="professional.css">
+
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: #f5f7fb;
+      color: #182338;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+
+    .archive-header {
+      background: #101a2c;
+      color: white;
+      padding: 20px 5vw;
+    }
+
+    .archive-header a {
+      color: white;
+      text-decoration: none;
+      font-weight: 800;
+      font-size: 19px;
+    }
+
+    .archive-hero {
+      padding: 65px 22px 45px;
+      text-align: center;
+      background: white;
+    }
+
+    .archive-hero span {
+      color: #315e9c;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 2px;
+    }
+
+    .archive-hero h1 {
+      margin: 12px 0;
+      font-size: clamp(32px, 6vw, 48px);
+      line-height: 1.15;
+    }
+
+    .archive-hero p {
+      max-width: 650px;
+      margin: 0 auto;
+      color: #64748b;
+      line-height: 1.7;
+    }
+
+    .archive-main {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 35px 22px 70px;
+    }
+
+    .archive-status {
+      color: #64748b;
+      margin-bottom: 22px;
+    }
+
+    .archive-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+      gap: 24px;
+    }
+
+    .archive-card {
+      overflow: hidden;
+      background: white;
+      border: 1px solid #e6ebf2;
+      border-radius: 16px;
+      box-shadow: 0 8px 26px #15243a0a;
+    }
+
+    .archive-cover {
+      display: flex;
+      width: 100%;
+      height: 210px;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      background: #eaf0f8;
+      color: #315a91;
+      text-align: center;
+      font-weight: 800;
+      letter-spacing: 2px;
+      text-decoration: none;
+    }
+
+    .archive-cover img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .archive-card-body {
+      padding: 21px;
+    }
+
+    .archive-kind {
+      color: #315e9c;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+    }
+
+    .archive-card h2 {
+      margin: 10px 0;
+      font-size: 21px;
+      line-height: 1.35;
+    }
+
+    .archive-card h2 a {
+      color: #182338;
+      text-decoration: none;
+    }
+
+    .archive-card h2 a:hover {
+      color: #2459a6;
+    }
+
+    .archive-excerpt {
+      color: #64748b;
+      line-height: 1.7;
+      overflow-wrap: anywhere;
+    }
+
+    .archive-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 18px;
+    }
+
+    .archive-date {
+      color: #8994a5;
+      font-size: 13px;
+    }
+
+    .archive-read {
+      color: #2459a6;
+      font-weight: 750;
+      text-decoration: none;
+    }
+
+    .archive-read:hover {
+      text-decoration: underline;
+    }
+
+    .archive-message {
+      padding: 25px;
+      background: white;
+      border: 1px solid #e6ebf2;
+      border-radius: 14px;
+      color: #64748b;
+      line-height: 1.7;
+    }
+
+    .archive-footer {
+      padding: 25px 20px;
+      background: #101a2c;
+      color: #cbd5e1;
+      text-align: center;
+    }
+
+    .archive-footer a {
+      color: white;
+      text-decoration: none;
+    }
+  </style>
+</head>
+
+<body>
+  <header class="archive-header">
+    <a href="index.html">Insight Library</a>
+  </header>
+
+  <section class="archive-hero">
+    <span>IDEAS & INSIGHTS</span>
+    <h1>All Articles & Posts</h1>
+    <p>
+      Explore practical guides, educational articles, useful ideas
+      and stories published by Insight Library.
+    </p>
+  </section>
+
+  <main class="archive-main">
+    <p id="archive-status" class="archive-status" aria-live="polite">
+      Loading published articles…
+    </p>
+
+    <div id="archive-list" class="archive-grid"></div>
+  </main>
+
+  <footer class="archive-footer">
+    <p><a href="index.html">Back to Insight Library homepage</a></p>
+    <p>Discover. Learn. Grow.</p>
+  </footer>
+
+  <script src="articles.js"></script>
+</body>
+</html>
