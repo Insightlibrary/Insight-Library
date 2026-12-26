@@ -64,11 +64,52 @@ $("resetEditor").addEventListener("click", clearEditor);
 $("insertResourceRecommendation")?.addEventListener("click", () => {
   const id = $("resourceRecommendation").value;
   const resource = recommendationResources.find(item => String(item._id) === id);
-  if (!resource) { say($("editorMessage"), "Choose a digital resource first.", true); return; }
+
+  if (!resource) {
+    say($("editorMessage"), "Choose a digital resource first.", true);
+    return;
+  }
+
   const href = `/content.html?id=${encodeURIComponent(id)}`;
-  const price = resource.contentType === "free" ? "Free resource" : "Paid digital resource";
-  const card = `<p><strong>Recommended resource</strong></p><p><a href="${href}">📘 ${escapeText(resource.title)} — ${price}. View resource details →</a></p>`;
-  $("editor").focus(); document.execCommand("insertHTML", false, card);
+  const isFree = resource.contentType === "free";
+
+  const currencySymbols = {
+    NGN: "₦",
+    USD: "$",
+    GBP: "£",
+    EUR: "€",
+    CAD: "CA$",
+    AUD: "A$",
+    ZAR: "R"
+  };
+
+  const currency = String(resource.priceCurrency || "NGN").toUpperCase();
+  const symbol = currencySymbols[currency] || currency + " ";
+  const amount = Number(resource.price);
+
+  const priceLabel = isFree
+    ? "Free resource"
+    : Number.isFinite(amount)
+      ? `${symbol}${amount.toLocaleString("en-US", { maximumFractionDigits: 2 })} ${currency}`
+      : "Paid resource";
+
+  const description = resource.description
+    ? `<p>${escapeText(resource.description)}</p>`
+    : "";
+
+  const card = `
+    <blockquote>
+      <p><strong>Recommended resource</strong></p>
+      <p><strong>${escapeText(resource.title || "Digital resource")}</strong></p>
+      ${description}
+      <p><strong>${priceLabel === "Free resource" ? "FREE" : "PRICE: " + escapeText(priceLabel)}</strong></p>
+      <p><a href="${href}">View resource details and access it →</a></p>
+    </blockquote>
+  `;
+
+  $("editor").focus();
+  document.execCommand("insertHTML", false, card);
+  say($("editorMessage"), "Resource recommendation inserted. Save the publication to keep it.");
 });
 loadRecommendationResources();
 document.querySelectorAll("[data-command]").forEach(button => button.addEventListener("click", () => { $("editor").focus(); document.execCommand(button.dataset.command, false, button.dataset.value || null); }));
