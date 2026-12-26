@@ -97,10 +97,24 @@ $("insertResourceRecommendation")?.addEventListener("click", () => {
     ? `<p>${escapeText(resource.description)}</p>`
     : "";
 
+  const coverPath = String(resource.coverImageUrl || "").trim();
+  let coverImageUrl = "";
+
+  if (/^https?:\/\//i.test(coverPath)) {
+    coverImageUrl = coverPath;
+  } else if (coverPath.startsWith("/") && !coverPath.startsWith("//")) {
+    coverImageUrl = `https://insight-library.onrender.com${coverPath}`;
+  }
+
+  const coverImage = coverImageUrl
+    ? `<p><img src="${escapeText(coverImageUrl)}" alt="${escapeText(resource.title || "Recommended resource")}"></p>`
+    : "";
+
   const card = `
-    <blockquote>
+    <blockquote class="resource-recommendation">
       <p><strong>Recommended resource</strong></p>
-      <p><strong>${escapeText(resource.title || "Digital resource")}</strong></p>
+      ${coverImage}
+      <h3>${escapeText(resource.title || "Digital resource")}</h3>
       ${description}
       <p><strong>${priceLabel === "Free resource" ? "FREE" : "PRICE: " + escapeText(priceLabel)}</strong></p>
       <p><a href="${href}">View resource details and access it →</a></p>

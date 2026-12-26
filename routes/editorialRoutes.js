@@ -23,6 +23,12 @@ const safeHtml = (input) => {
     const attrs = []; const pattern = /([a-z-]+)\s*=\s*("([^"]*)"|'([^']*)')/gi; let match;
     while ((match = pattern.exec(rawAttrs))) {
       const name = match[1].toLowerCase(); const value = match[3] ?? match[4] ?? "";
+      if (name === "class") {
+        if (tag === "blockquote" && value === "resource-recommendation") {
+          attrs.push('class="resource-recommendation"');
+        }
+        continue;
+      }
       if (!["href","src","alt","title"].includes(name)) continue;
       if ((name === "href" || name === "src") && !/^(https?:\/\/|\/)/i.test(value)) continue;
       attrs.push(`${name}="${value.replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;")}"`);
