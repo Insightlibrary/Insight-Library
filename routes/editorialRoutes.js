@@ -7,6 +7,8 @@ import AdminLog from "../models/AdminLog.js";
 import auth from "../middleware/auth.js";
 import admin from "../middleware/admin.js";
 import { uploadPrivateObject, getPrivateObject } from "../services/b2StorageService.js";
+import { submitIndexNow } from "../services/indexNowService.js";
+import { notifyNewPublication } from "../services/webPushService.js";
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 1 } });
@@ -63,11 +65,17 @@ router.post("/admin", async (req, res) => {
   const base = slugify(title); let slug = base; let suffix = 2;
   while (await Editorial.exists({ slug })) slug = `${base}-${suffix++}`;
   const item = await Editorial.create({ title: title.trim(), slug, excerpt: excerpt.trim(), bodyHtml: safeHtml(bodyHtml), type, status, coverImageUrl, publishedAt: status === "published" ? new Date() : undefined });
+  if (status === "published") {
+    const url = `${(process.env.FRONTEND_URL || "https://insight-library.pages.dev").replace(/\/$/, "")}/articles/${encodeURIComponent(item.slug)}/`;
+    void submitIndexNow([url]).catch((error) => console.warn("Publication saved, but IndexNow submission failed:", error.message));
+    void notifyNewPublication(item).catch((error) => console.warn("Publication saved, but push notifications could not be sent:", error.message));
+  }
   res.status(201).json({ message: "Publication saved", publication: publicShape(item) });
 });
 router.patch("/admin/:id", async (req, res) => {
   const item = await Editorial.findById(req.params.id);
   if (!item) return res.status(404).json({ message: "Publication not found" });
+  const wasPublished = item.status === "published";
   const { title, excerpt, bodyHtml, type, status, coverImageUrl } = req.body;
   if (title !== undefined) item.title = String(title).trim();
   if (excerpt !== undefined) item.excerpt = String(excerpt).trim();
@@ -75,7 +83,14 @@ router.patch("/admin/:id", async (req, res) => {
   if (type !== undefined && ["article", "post"].includes(type)) item.type = type;
   if (status !== undefined && ["draft", "published"].includes(status)) { if (status === "published" && item.status !== "published") item.publishedAt = new Date(); item.status = status; }
   if (coverImageUrl !== undefined) item.coverImageUrl = coverImageUrl;
-  await item.save(); res.json({ message: "Publication updated", publication: publicShape(item) });
+  await item.save();
+  const becamePublished = status === "published" && !wasPublished;
+  if (becamePublished) {
+    const url = `${(process.env.FRONTEND_URL || "https://insight-library.pages.dev").replace(/\/$/, "")}/articles/${encodeURIComponent(item.slug)}/`;
+    void submitIndexNow([url]).catch((error) => console.warn("Publication updated, but IndexNow submission failed:", error.message));
+    void notifyNewPublication(item).catch((error) => console.warn("Publication updated, but push notifications could not be sent:", error.message));
+  }
+  res.json({ message: "Publication updated", publication: publicShape(item) });
 });
 router.delete("/admin/:id", async (req, res) => {
   const item = await Editorial.findByIdAndDelete(req.params.id);

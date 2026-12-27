@@ -8,9 +8,28 @@ import auth from "../middleware/auth.js";
 import admin from "../middleware/admin.js";
 import { uploadLimiter } from "../middleware/rateLimits.js";
 import getExchangeRate from "../config/exchangeRates.js";
+import { submitIndexNow } from "../services/indexNowService.js";
 import validateObjectId from "../middleware/validateObjectId.js";
 
 const router = express.Router();
+
+// Notify IndexNow when a public resource URL changes.
+// Failure to notify search engines must never interrupt resource operations.
+function notifyResourceIndexNow(content) {
+  const site = (
+    process.env.FRONTEND_URL ||
+    "https://insight-library.pages.dev"
+  ).replace(/\/$/, "");
+
+  const url = `${site}/content.html?id=${encodeURIComponent(String(content._id))}`;
+
+  void submitIndexNow([url]).catch((error) => {
+    console.warn(
+      "Resource changed, but IndexNow submission failed:",
+      error.message
+    );
+  });
+}
 
 
 // ==================================================
@@ -517,6 +536,8 @@ priceCurrency:
 
       await content.save();
 
+      // Notify search engines after the resource has been saved.
+      notifyResourceIndexNow(content);
 
       // ==================================================
       // SUCCESS RESPONSE
@@ -773,6 +794,8 @@ router.patch(
       // 9. Save changes to MongoDB.
       await content.save();
 
+      // Notify search engines after the resource has been updated.
+      notifyResourceIndexNow(content);
 
       // 10. Send updated content to frontend.
       res.status(200).json({
@@ -824,6 +847,8 @@ router.delete(
 
       await content.save();
 
+      // Notify search engines after the resource has been removed.
+      notifyResourceIndexNow(content);
 
       // Send success response.
       res.status(200).json({

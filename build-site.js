@@ -11,6 +11,9 @@ const files = [
   "payment-success.js", "purchases.js", "publication.js", "script.js",
   "index.css", "professional.css", "insight-library-icon.svg", "insight-library-logo.svg",
   "logo.jpg", "search-icon.png", "text background.jpg",
+  "manifest.webmanifest", "service-worker.js", "pwa.js",
+  "push-notifications.js", "offline.html",
+  "icons/icon-192.png", "icons/icon-512.png", "icons/icon-512-maskable.png",
 "google2d55a1f5fa976ee3.html",
 "googlec5e53d4c5fab81c6.html"
 ];
@@ -21,8 +24,17 @@ const verificationFiles = (await fs.readdir(".")).filter(
   name => /^[a-f0-9]{32}\.txt$/i.test(name)
 );
 
+let copied = 0;
+
 for (const file of [...files, ...verificationFiles]) {
-  try { await fs.copyFile(path.resolve(file), path.join(output, file)); }
-  catch (error) { if (error.code !== "ENOENT") throw error; }
+  try {
+    const destination = path.join(output, file);
+    await fs.mkdir(path.dirname(destination), { recursive: true });
+    await fs.copyFile(path.resolve(file), destination);
+    copied++;
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
 }
-console.log(`Prepared Cloudflare Pages site in ${output} (${files.length} whitelisted paths checked).`);
+
+console.log(`Prepared Cloudflare Pages site in ${output} (${copied} files copied).`);

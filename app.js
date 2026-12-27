@@ -8,6 +8,7 @@ import adminContentRoutes from "./routes/adminContentRoutes.js";
 import currencyRoutes from "./routes/currencyRoutes.js";
 import authRoutes from "./routes/authRoutes.js";
 import editorialRoutes from "./routes/editorialRoutes.js";
+import pushRoutes from "./routes/pushRoutes.js";
 import { apiLimiter } from "./middleware/rateLimits.js";
 import { notFoundHandler, errorHandler } from "./middleware/errorHandler.js";
 
@@ -26,6 +27,7 @@ app.use("/api/v1/auth", authRoutes);
 app.use("/api/payments", paymentRoutes);
 app.use("/api/contents", contentRoutes);
 app.use("/api/editorial", editorialRoutes);
+app.use("/api/push", pushRoutes);
 app.use("/api/admin/content", adminContentRoutes);
 app.use("/api/currency", currencyRoutes);
 app.use(notFoundHandler);
