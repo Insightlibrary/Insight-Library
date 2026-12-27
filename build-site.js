@@ -17,7 +17,11 @@ const files = [
 const output = path.resolve("dist");
 await fs.rm(output, { recursive: true, force: true });
 await fs.mkdir(output, { recursive: true });
-for (const file of files) {
+const verificationFiles = (await fs.readdir(".")).filter(
+  name => /^[a-f0-9]{32}\.txt$/i.test(name)
+);
+
+for (const file of [...files, ...verificationFiles]) {
   try { await fs.copyFile(path.resolve(file), path.join(output, file)); }
   catch (error) { if (error.code !== "ENOENT") throw error; }
 }
