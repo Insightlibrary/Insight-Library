@@ -38,3 +38,116 @@ test("sitemap includes published article URLs", async () => {
     assert.match(xml, /\/articles\/learn-js\//);
   } finally { globalThis.fetch = originalFetch; }
 });
+
+import { onRequest as resourceRequest } from "../functions/content.html.js";
+
+const RESOURCE_ID = "6b131f0d61b8390903aed0e4";
+
+function resourceContext(id = RESOURCE_ID) {
+  return {
+    request: new Request(`https://insight-library.pages.dev/content.html${id ? `?id=${id}` : ""}`),
+    next: async () => new Response("Original static content", { status: 200 })
+  };
+}
+
+test("resource function falls back to static page when no ID is supplied", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => {
+    throw new Error("Fetch should not run");
+  };
+
+  try {
+    const response = await resourceRequest(resourceContext(null));
+    assert.equal(response.status, 200);
+    assert.equal(await response.text(), "Original static content");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("resource function rejects malformed IDs", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => {
+    throw new Error("Fetch should not run");
+  };
+
+  try {
+    const response = await resourceRequest(resourceContext("invalid-id"));
+    assert.equal(response.status, 404);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("resource function returns 404 for a missing resource", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response("Not found", { status: 404 });
+
+  try {
+    const response = await resourceRequest(resourceContext());
+    assert.equal(response.status, 404);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("resource function generates SEO HTML without exposing private download URLs", async () => {
+  const originalFetch = globalThis.fetch;
+
+  globalThis.fetch = async () => new Response(JSON.stringify({
+    _id: RESOURCE_ID,
+    title: "JavaScript Masterclass",
+    description: "A practical guide to learning JavaScript.",
+    contentType: "paid",
+    price: 2000,
+    priceCurrency: "NGN",
+    fileUrl: "https://private-storage.example/private-resource.pdf",
+    coverImageUrl: `/api/contents/${RESOURCE_ID}/cover`,
+    previewEnabled: true,
+    previewFileUrl: `/api/contents/${RESOURCE_ID}/preview`
+  }), { status: 200, headers: { "Content-Type": "application/json" } });
+
+  try {
+    const response = await resourceRequest(resourceContext());
+    const html = await response.text();
+
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get("content-type"), /text\/html/);
+    assert.match(html, /<title>JavaScript Masterclass \| Insight Library<\/title>/);
+    assert.match(html, /A practical guide to learning JavaScript/);
+    assert.match(html, /rel="canonical"/);
+    assert.match(html, /property="og:title"/);
+    assert.match(html, /application\/ld\+json/);
+    assert.match(html, /View Resource Preview/);
+    assert.match(html, /content\.js/);
+    assert.doesNotMatch(html, /private-resource\.pdf/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("resource function escapes unsafe HTML in titles and descriptions", async () => {
+  const originalFetch = globalThis.fetch;
+
+  globalThis.fetch = async () => new Response(JSON.stringify({
+    _id: RESOURCE_ID,
+    title: '<script>alert("title")</script>',
+    description: 'Research & development <script>alert("description")</script>',
+    contentType: "free",
+    price: 0,
+    priceCurrency: "NGN"
+  }), { status: 200, headers: { "Content-Type": "application/json" } });
+
+  try {
+    const response = await resourceRequest(resourceContext());
+    const html = await response.text();
+
+    assert.equal(response.status, 200);
+    assert.match(html, /&lt;script&gt;/);
+    assert.match(html, /Research &amp; development/);
+    assert.doesNotMatch(html, /<script>alert\("title"\)<\/script>/);
+    assert.match(html, /<strong>Price:<\/strong> Free/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

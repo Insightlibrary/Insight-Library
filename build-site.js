@@ -37,4 +37,22 @@ for (const file of [...files, ...verificationFiles]) {
   }
 }
 
+
+const routes = {
+  version: 1,
+  include: [
+    "/content.html",
+    "/articles/*",
+    "/robots.txt",
+    "/sitemap.xml"
+  ],
+  exclude: []
+};
+
+await fs.writeFile(
+  path.join(output, "_routes.json"),
+  JSON.stringify(routes, null, 2) + "\n"
+);
+console.log("Cloudflare Pages route configuration created.");
+
 console.log(`Prepared Cloudflare Pages site in ${output} (${copied} files copied).`);
