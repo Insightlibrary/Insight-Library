@@ -3,7 +3,7 @@ import path from "node:path";
 
 // Whitelist browser files. Never copy backend source, .env files, tests or docs into the public site.
 const files = [
-  "index.html", "about.html", "contact.html", "content.html", "copyright.html",
+  "index.html", "about.html", "contact.html", "content.html", "copyright.html", "refund-policy.html",
   "Disclaimer.html", "privacy.html", "terms.html", "login.html", "register.html",
   "forgot-password.html", "reset-password.html", "account.html", "purchases.html",
   "payment-success.html", "publication.html", "articles.html", "admin.html",
