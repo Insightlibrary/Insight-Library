@@ -7,7 +7,6 @@ import Content from "../models/Content.js";
 import auth from "../middleware/auth.js";
 import admin from "../middleware/admin.js";
 import { uploadLimiter } from "../middleware/rateLimits.js";
-import getExchangeRate from "../config/exchangeRates.js";
 import { submitIndexNow } from "../services/indexNowService.js";
 import validateObjectId from "../middleware/validateObjectId.js";
 
@@ -267,34 +266,7 @@ if (contentType === "paid") {
   }
 
 
-  // Get the current exchange rate
-  // from the creator's currency to NGN.
-  const exchangeRate =
-    await getExchangeRate(
-      priceCurrency,
-      "NGN"
-    );
 
-
-  // Calculate the approximate NGN value.
-  const ngnEquivalent =
-    numericPrice * exchangeRate;
-
-
-  // Enforce the ₦1,500 minimum.
-  if (ngnEquivalent < 1500) {
-
-    return res.status(400).json({
-
-      message:
-        "Paid content must be at least the equivalent of ₦1,500",
-
-      ngnEquivalent:
-        Math.round(ngnEquivalent * 100) / 100
-
-    });
-
-  }
 
 }
 
@@ -726,23 +698,6 @@ router.patch(
           return res.status(400).json({
             success: false,
             message: "Unsupported currency"
-          });
-        }
-
-        const exchangeRate = await getExchangeRate(
-          newCurrency,
-          "NGN"
-        );
-
-        const ngnEquivalent = newPrice * exchangeRate;
-
-        if (
-          !Number.isFinite(ngnEquivalent) ||
-          ngnEquivalent < 1500
-        ) {
-          return res.status(400).json({
-            success: false,
-            message: "Paid content must be at least the equivalent of ₦1,500"
           });
         }
 
