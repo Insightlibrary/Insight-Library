@@ -48,6 +48,11 @@ export async function requestPasswordReset(email) {
   try {
     await sendGmail({ to: user.email, subject: "Reset your Insight-Library password", html: `<h2>Password Reset</h2><p>Hello ${safeName},</p><p>Use this link within 15 minutes. It can only be used once:</p><p><a href="${resetLink}">Reset password</a></p><p>If you did not request this, ignore this email.</p>` });
   } catch (error) {
+    console.error("Password reset email failed:", {
+      status: error.response?.status || error.statusCode || error.status || null,
+      code: error.code || null,
+      googleError: error.response?.data?.error || error.errors?.[0]?.reason || null,
+    });
     await PasswordReset.deleteMany({ userId: user._id });
     throw error;
   }
