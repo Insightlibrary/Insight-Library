@@ -76,6 +76,13 @@ router.patch("/admin/:id", async (req, res) => {
   const item = await Editorial.findById(req.params.id);
   if (!item) return res.status(404).json({ message: "Publication not found" });
   const wasPublished = item.status === "published";
+  const previous = {
+    title: item.title,
+    excerpt: item.excerpt,
+    bodyHtml: item.bodyHtml,
+    type: item.type,
+    coverImageUrl: item.coverImageUrl
+  };
   const { title, excerpt, bodyHtml, type, status, coverImageUrl } = req.body;
   if (title !== undefined) item.title = String(title).trim();
   if (excerpt !== undefined) item.excerpt = String(excerpt).trim();
@@ -84,17 +91,30 @@ router.patch("/admin/:id", async (req, res) => {
   if (status !== undefined && ["draft", "published"].includes(status)) { if (status === "published" && item.status !== "published") item.publishedAt = new Date(); item.status = status; }
   if (coverImageUrl !== undefined) item.coverImageUrl = coverImageUrl;
   await item.save();
-  const becamePublished = status === "published" && !wasPublished;
-  if (becamePublished) {
+  const becamePublished = item.status === "published" && !wasPublished;
+  const publicContentChanged = wasPublished &&
+    ["title", "excerpt", "bodyHtml", "type", "coverImageUrl"]
+      .some((field) => item[field] !== previous[field]);
+
+  if (becamePublished || (item.status === "published" && publicContentChanged)) {
     const url = `${(process.env.FRONTEND_URL || "https://insight-library.pages.dev").replace(/\/$/, "")}/articles/${encodeURIComponent(item.slug)}/`;
     void submitIndexNow([url]).catch((error) => console.warn("Publication updated, but IndexNow submission failed:", error.message));
-    void notifyNewPublication(item).catch((error) => console.warn("Publication updated, but push notifications could not be sent:", error.message));
+
+    if (becamePublished) {
+      void notifyNewPublication(item).catch((error) => console.warn("Publication updated, but push notifications could not be sent:", error.message));
+    }
   }
   res.json({ message: "Publication updated", publication: publicShape(item) });
 });
 router.delete("/admin/:id", async (req, res) => {
   const item = await Editorial.findByIdAndDelete(req.params.id);
   if (!item) return res.status(404).json({ message: "Publication not found" });
+
+  if (item.status === "published") {
+    const url = `${(process.env.FRONTEND_URL || "https://insight-library.pages.dev").replace(/\/$/, "")}/articles/${encodeURIComponent(item.slug)}/`;
+    void submitIndexNow([url]).catch((error) => console.warn("Publication deleted, but IndexNow submission failed:", error.message));
+  }
+
   res.json({ message: "Publication deleted" });
 });
 router.post("/admin/image", upload.single("image"), async (req, res) => {
