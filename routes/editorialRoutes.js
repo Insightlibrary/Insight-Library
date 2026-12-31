@@ -3,6 +3,7 @@ import multer from "multer";
 import { randomUUID } from "node:crypto";
 import Editorial from "../models/Editorial.js";
 import Purchase from "../models/Purchase.js";
+import { shapeAdminTransaction } from "../services/adminTransactionShape.js";
 import AdminLog from "../models/AdminLog.js";
 import auth from "../middleware/auth.js";
 import admin from "../middleware/admin.js";
@@ -135,7 +136,55 @@ router.get("/image/:filename", async (req, res) => {
 });
 router.get("/admin/transactions", async (req, res) => {
   const rows = await Purchase.find().populate("userId", "name email").populate("contentId", "title").sort({ createdAt: -1 }).limit(300).lean();
-  res.json(rows.map(p => ({ id: String(p._id), buyer: p.userId?.name || p.userId?.email || "Unknown", email: p.userId?.email || "", content: p.contentId?.title || "Deleted resource", reference: p.paystackReference, amount: p.transactionAmount ?? p.amount, currency: p.transactionCurrency || p.currency, status: p.status, deliveryStatus: p.deliveryStatus || (p.status === "successful" ? "not-tracked" : "not-paid"), deliveryError: p.deliveryError || "", deliveredAt: p.deliveredAt, createdAt: p.createdAt, paidAt: p.paidAt })));
+  res.json(rows.map(shapeAdminTransaction));
 });
-router.get("/admin/logs", async (req, res) => res.json(await AdminLog.find().sort({ createdAt: -1 }).limit(200).lean()));
+function sanitizeAdminLogPath(value) {
+  const rawPath = String(value || "/")
+    .split(/[?#]/, 1)[0]
+    .replace(/[\u0000-\u001f\u007f]/g, "");
+
+  return rawPath
+    .split("/")
+    .map((segment) => {
+      if (
+        segment.length >= 24 ||
+        /^[^/]+@[^/]+\.[^/]+$/.test(segment)
+      ) {
+        return "[redacted]";
+      }
+
+      return segment;
+    })
+    .join("/")
+    .slice(0, 500);
+}
+
+export async function fetchAdminLogs(AdminLogModel = AdminLog) {
+  const rows = await AdminLogModel.find()
+    .select("-stack")
+    .sort({ createdAt: -1 })
+    .limit(200)
+    .lean();
+
+  return rows.map((row) => ({
+    level: ["error", "warning", "info"].includes(row.level)
+      ? row.level
+      : "error",
+    message: Number(row.statusCode) >= 500
+      ? "An internal server error occurred."
+      : "A request or operational event failed.",
+    method: /^[A-Z]{1,12}$/.test(String(row.method || "").toUpperCase())
+      ? String(row.method).toUpperCase()
+      : "",
+    path: sanitizeAdminLogPath(row.path),
+    statusCode: Number.isInteger(row.statusCode)
+      ? row.statusCode
+      : null,
+    createdAt: row.createdAt || null
+  }));
+}
+
+router.get("/admin/logs", async (req, res) => {
+  res.json(await fetchAdminLogs());
+});
 export default router;

@@ -231,6 +231,41 @@ localStorage.setItem("pendingContentId", contentId);
     alert("Something went wrong while starting payment.");
   }
 }
+
+// RESUME A PURCHASE AFTER LOGIN
+function resumePendingPurchaseFromUrl() {
+  const url = new URL(window.location.href);
+  const contentId = url.searchParams.get("buy");
+
+  if (!contentId) return;
+
+  // Remove the one-time checkout instruction from the address bar.
+  url.searchParams.delete("buy");
+  window.history.replaceState(
+    {},
+    document.title,
+    `${url.pathname}${url.search}${url.hash}`
+  );
+
+  // Reject unexpected or malformed content IDs.
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(contentId)) {
+    alert("The selected resource link is invalid. Please select the resource again.");
+    return;
+  }
+
+  // Preserve the selected resource if login is still required.
+  if (!localStorage.getItem("token")) {
+    localStorage.setItem("pendingContentId", contentId);
+    window.location.href = "login.html";
+    return;
+  }
+
+  localStorage.setItem("pendingContentId", contentId);
+  buyContent(contentId);
+}
+
+resumePendingPurchaseFromUrl();
+
 // DOWNLOAD PURCHASED CONTENT
 async function downloadContent(contentId) {
   try {
