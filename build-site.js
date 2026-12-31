@@ -10,7 +10,7 @@ const files = [
   "account.js", "admin.js", "admin-pro.js", "content.js", "editorial-home.js", "articles.js",
   "payment-success.js", "purchases.js", "publication.js", "script.js",
   "index.css", "professional.css", "insight-library-icon.svg", "insight-library-logo.svg",
-  "logo.jpg", "search-icon.png", "text background.jpg",
+  "search-icon.png", "text background.jpg",
   "manifest.webmanifest", "service-worker.js", "pwa.js",
   "push-notifications.js", "offline.html",
   "icons/icon-192.png", "icons/icon-512.png", "icons/icon-512-maskable.png",
