@@ -1,4 +1,10 @@
-import { pipeline } from "node:stream/promises";
+import { markPurchaseSuccessful } from "../services/paymentVerification.js";
+import {
+  markDeliveryFailed,
+  markDeliveryCompleted
+} from "../services/deliveryTracking.js";
+import { createPaidDownloadHandler } from "../services/paidDownloadHandler.js";
+import { createPurchaseAndInitialize } from "../services/paymentWorkflow.js";
 import express from "express";
 import getExchangeRate from "../config/exchangeRates.js";
 
@@ -146,55 +152,27 @@ if (
   });
 }
 
-    // Initialize Paystack payment
-const paystackData = await initializePaystackTransaction({
-  email: user.email,
-  amount: paystackAmount,
-  currency: buyerCurrency,
-  callback_url: process.env.PAYSTACK_CALLBACK_URL || "https://insight-library.pages.dev/payment-success.html"
-});
-
-// Save the purchase as pending
-const purchase = new Purchase({
-
-  userId:
+    const { paystackData } = await createPurchaseAndInitialize({
+  Purchase,
+  initializePaystackTransaction,
+  purchaseData: {
     userId,
-
-  contentId:
-    content._id,
-
-  // Original/source price
-  amount:
-    originalPrice,
-
-  currency:
-    originalCurrency,
-
-  sourceAmount:
-    originalPrice,
-
-  sourceCurrency:
-    originalCurrency,
-
-  // Actual amount sent to Paystack
-  transactionAmount:
+    contentId: content._id,
+    amount: originalPrice,
+    currency: originalCurrency,
+    sourceAmount: originalPrice,
+    sourceCurrency: originalCurrency,
     transactionAmount,
-
-  transactionCurrency:
-    buyerCurrency,
-
-  exchangeRate:
-    exchangeRate,
-
-  paystackReference:
-    paystackData.data.reference,
-
-  status:
-    "pending"
-
+    transactionCurrency: buyerCurrency,
+    exchangeRate
+  },
+  paystackPayload: {
+    email: user.email,
+    amount: paystackAmount,
+    currency: buyerCurrency,
+    callback_url: process.env.PAYSTACK_CALLBACK_URL || "https://insight-library.pages.dev/payment-success.html"
+  }
 });
-
-await purchase.save();
 
 
     res.json({
@@ -221,10 +199,22 @@ router.get("/verify/:reference", auth, async (req, res) => {
       return res.status(400).json({ message: "Invalid payment reference" });
     }
 
-    const purchase = await Purchase.findOne({ paystackReference: reference, userId: req.user.id });
-    if (!purchase) return res.status(404).json({ message: "Purchase not found" });
+    const purchase = await Purchase.findOne({
+      paystackReference: reference,
+      userId: req.user.id
+    });
+
+    if (!purchase) {
+      return res.status(404).json({ message: "Purchase not found" });
+    }
+
     if (purchase.status === "successful") {
-      return res.json({ message: "Payment already verified", reference, status: "success", contentId: purchase.contentId });
+      return res.json({
+        message: "Payment already verified",
+        reference,
+        status: "success",
+        contentId: purchase.contentId
+      });
     }
 
     const transaction = await verifyPaystackTransaction(reference);
@@ -233,7 +223,6 @@ router.get("/verify/:reference", auth, async (req, res) => {
       return res.status(400).json({ message: "Payment reference mismatch" });
     }
 
-    // Check whether the payment was successful
     if (transaction.status !== "success") {
       return res.status(400).json({
         message: "Payment was not successful",
@@ -241,101 +230,76 @@ router.get("/verify/:reference", auth, async (req, res) => {
       });
     }
 
+    if (
+      transaction.amount !==
+      Math.round(purchase.transactionAmount * 100)
+    ) {
+      return res.status(400).json({
+        message: "Payment amount mismatch"
+      });
+    }
 
-// Check that the amount paid matches the purchase amount
-if (
-  transaction.amount !==
-  Math.round(
-    purchase.transactionAmount * 100
-  )
-) {
-  return res.status(400).json({
-    message:
-      "Payment amount mismatch"
-  });
-}
+    const payer = await User.findById(req.user.id).select("email");
 
-const payer = await User.findById(req.user.id).select("email");
-if (!payer || !transaction.customer?.email || transaction.customer.email.toLowerCase() !== payer.email.toLowerCase()) {
-  return res.status(400).json({ message: "Payment customer mismatch" });
-}
+    if (
+      !payer ||
+      !transaction.customer?.email ||
+      transaction.customer.email.toLowerCase() !== payer.email.toLowerCase()
+    ) {
+      return res.status(400).json({ message: "Payment customer mismatch" });
+    }
 
-if (
-  transaction.currency !==
-  purchase.transactionCurrency
-) {
-  return res.status(400).json({
-    message:
-      "Payment currency mismatch"
-  });
-}
+    if (transaction.currency !== purchase.transactionCurrency) {
+      return res.status(400).json({
+        message: "Payment currency mismatch"
+      });
+    }
 
-// Mark the purchase as successful
-purchase.status = "successful";
-purchase.paidAt = new Date();
-purchase.deliveryStatus = "pending";
-purchase.deliveryError = "";
+    const verification = await markPurchaseSuccessful({
+      Purchase,
+      purchaseId: purchase._id,
+      userId: req.user.id
+    });
 
-await purchase.save();
+    if (verification.outcome === "already-successful") {
+      return res.json({
+        message: "Payment already verified",
+        reference,
+        status: "success",
+        contentId: verification.purchase.contentId
+      });
+    }
 
+    if (verification.outcome === "conflict") {
+      return res.status(409).json({
+        message: "Purchase status changed during verification. Please refresh your purchases and try again."
+      });
+    }
 
-    res.json({
+    return res.json({
       message: "Payment verified successfully",
       reference: transaction.reference,
       amount: transaction.amount,
       status: transaction.status,
       contentId: purchase.contentId
     });
-
   } catch (error) {
     throw error;
   }
 });
 
 // PROTECTED CONTENT DOWNLOAD
-router.get("/download/:contentId", auth, async (req, res) => {
-  try {
-    const { contentId } = req.params;
-
-    // Check that this user successfully purchased this content
-    const purchase = await Purchase.findOne({
-      userId: req.user.id,
-      contentId: contentId,
-      status: "successful"
-    });
-
-    if (!purchase) {
-      return res.status(403).json({
-        message: "You have not purchased this content"
-      });
-    }
-
-    // Find the content
-    const content = await Content.findOne({ _id: contentId, isDeleted: { $ne: true } });
-
-    if (!content) {
-      return res.status(404).json({
-        message: "Content not found"
-      });
-    }
-
-    // Stream the private object from Backblaze through the API.
-    const file = await getPrivateObject(content.fileUrl);
-    res.setHeader("Content-Type", file.ContentType || "application/octet-stream");
-    res.setHeader("X-Content-Type-Options", "nosniff");
-    res.attachment(content.fileUrl.split("/").pop() || "Insight-Library-content");
-    await pipeline(file.Body, res);
-    purchase.deliveryStatus = "delivered";
-    purchase.deliveredAt = new Date();
-    purchase.deliveryError = "";
-    await purchase.save();
-
-  } catch (error) {
-    // Payment may be successful even when file delivery fails; retain that distinction.
-    await Purchase.updateOne({ userId: req.user.id, contentId: req.params.contentId, status: "successful" }, { $set: { deliveryStatus: "failed", deliveryError: String(error.message || "File delivery failed").slice(0, 1000) } }).catch(() => {});
-    throw error;
-  }
-});
+router.get(
+  "/download/:contentId",
+  auth,
+  createPaidDownloadHandler({
+    Purchase,
+    Content,
+    getPrivateObject,
+    markDeliveryFailed,
+    markDeliveryCompleted
+  })
+);
 
 // FREE CONTENT DOWNLOAD
 router.get("/download-free/:contentId", async (req, res) => {

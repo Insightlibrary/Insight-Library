@@ -25,14 +25,33 @@ async function loadRecommendationResources() {
 }
 async function loadPublications() {
   const list = $("publicationList");
+  $("statPublications").textContent = "0";
+
   try {
     publications = await api("/editorial/admin");
-    if (!publications.length) { list.textContent = "No articles or posts yet. Create your first publication above."; }
-    else list.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Title</th><th>Type</th><th>Status</th><th>Updated</th><th>Actions</th></tr></thead><tbody>${publications.map(p => `<tr><td>${escapeText(p.title)}</td><td>${escapeText(p.type)}</td><td><span class="pill ${p.status === "published" ? "success" : ""}">${escapeText(p.status)}</span></td><td>${new Date(p.updatedAt).toLocaleDateString()}</td><td><div class="row-actions"><button class="secondary" data-edit="${p.id}">Edit</button><button class="danger" data-delete="${p.id}">Delete</button></div></td></tr>`).join("")}</tbody></table></div>`;
-    list.querySelectorAll("[data-edit]").forEach(b => b.addEventListener("click", () => editPublication(b.dataset.edit)));
-    list.querySelectorAll("[data-delete]").forEach(b => b.addEventListener("click", () => deletePublication(b.dataset.delete)));
-    $("statPublications").textContent = publications.filter(p => p.status === "published").length;
-  } catch (error) { list.textContent = error.message; }
+
+    if (!publications.length) {
+      list.textContent = "No articles or posts yet. Create your first publication above.";
+    } else {
+      list.innerHTML = `<div class="table-wrap"><table><thead><tr><th>Title</th><th>Type</th><th>Status</th><th>Updated</th><th>Actions</th></tr></thead><tbody>${publications.map(p => `<tr><td>${escapeText(p.title)}</td><td>${escapeText(p.type)}</td><td><span class="pill ${p.status === "published" ? "success" : ""}">${escapeText(p.status)}</span></td><td>${new Date(p.updatedAt).toLocaleDateString()}</td><td><div class="row-actions"><button class="secondary" data-edit="${p.id}">Edit</button><button class="danger" data-delete="${p.id}">Delete</button></div></td></tr>`).join("")}</tbody></table></div>`;
+
+      list.querySelectorAll("[data-edit]").forEach(b =>
+        b.addEventListener("click", () => editPublication(b.dataset.edit))
+      );
+
+      list.querySelectorAll("[data-delete]").forEach(b =>
+        b.addEventListener("click", () => deletePublication(b.dataset.delete))
+      );
+    }
+
+    $("statPublications").textContent =
+      publications.filter(p => p.status === "published").length;
+
+    return true;
+  } catch (error) {
+    list.textContent = "Publications could not be loaded.";
+    return false;
+  }
 }
 function clearEditor() { $("editorialForm").reset(); $("publicationId").value = ""; $("editor").innerHTML = ""; editingCoverUrl = ""; $("editorHeading").textContent = "Create an article or post"; }
 function editPublication(id) {
@@ -136,17 +155,86 @@ $("inlineImage").addEventListener("change", async event => {
 });
 function renderTransactions(rows) {
   const el = $("transactionTable");
-  if (!rows.length) { el.textContent = "No transactions found."; return; }
-  const successful = rows.filter(r => r.status === "successful"); $("statPaid").textContent = successful.length;
+  const successful = rows.filter(r => r.status === "successful");
+
+  $("statPaid").textContent = successful.length;
+
+  if (!rows.length) {
+    el.textContent = "No transactions found.";
+    return;
+  }
+
   el.innerHTML = `<table><thead><tr><th>Buyer</th><th>Resource</th><th>Amount</th><th>Payment</th><th>Delivery</th><th>Paystack reference</th><th>Date</th></tr></thead><tbody>${rows.map(r => `<tr><td>${escapeText(r.buyer)}<br><small>${escapeText(r.email)}</small></td><td>${escapeText(r.content)}</td><td>${escapeText(r.currency)} ${Number(r.amount || 0).toLocaleString()}</td><td><span class="pill ${r.status === "successful" ? "success" : r.status === "failed" ? "failed" : ""}">${escapeText(r.status)}</span></td><td><span class="pill ${r.deliveryStatus === "delivered" ? "success" : r.deliveryStatus === "failed" ? "failed" : ""}">${escapeText(r.deliveryStatus || "not-paid")}</span>${r.deliveryError ? `<br><small>${escapeText(r.deliveryError)}</small>` : ""}</td><td>${escapeText(r.reference)}</td><td>${new Date(r.createdAt).toLocaleString()}</td></tr>`).join("")}</tbody></table>`;
 }
-async function loadTransactions() { try { renderTransactions(await api("/editorial/admin/transactions")); } catch (e) { $("transactionTable").textContent = e.message; } }
-async function loadLogs() {
-  try { const rows = await api("/editorial/admin/logs"); $("statErrors").textContent = rows.length;
-    $("logTable").innerHTML = rows.length ? `<table><thead><tr><th>Time</th><th>Status</th><th>Request</th><th>Message</th><th>Details</th></tr></thead><tbody>${rows.map(r => `<tr><td>${new Date(r.createdAt).toLocaleString()}</td><td>${r.statusCode || "—"}</td><td>${escapeText(r.method || "")} ${escapeText(r.path || "")}</td><td>${escapeText(r.message)}</td><td><details><summary>Stack</summary><pre style="white-space:pre-wrap;max-width:350px">${escapeText(r.stack || "No stack trace")}</pre></details></td></tr>`).join("")}</tbody></table>` : "No server errors have been recorded.";
-  } catch (e) { $("logTable").textContent = e.message; }
+async function loadTransactions() {
+  $("statPaid").textContent = "0";
+
+  try {
+    renderTransactions(await api("/editorial/admin/transactions"));
+    return true;
+  } catch (error) {
+    $("transactionTable").textContent = "Transactions could not be loaded.";
+    return false;
+  }
 }
-async function refreshDashboard() { await Promise.all([loadPublications(), loadTransactions(), loadLogs()]); $("overviewRecent").textContent = "Dashboard refreshed. Review successful transactions and any customer reports of missing downloads."; }
+async function loadLogs() {
+  $("statErrors").textContent = "0";
+
+  try {
+    const rows = await api("/editorial/admin/logs");
+    $("statErrors").textContent = rows.length;
+
+    $("logTable").innerHTML = rows.length
+      ? `<table><thead><tr><th>Time</th><th>Status</th><th>Request</th><th>Message</th></tr></thead><tbody>${rows.map(r => `<tr><td>${new Date(r.createdAt).toLocaleString()}</td><td>${r.statusCode || "—"}</td><td>${escapeText(r.method || "")} ${escapeText(r.path || "")}</td><td>${escapeText(r.message)}</td></tr>`).join("")}</tbody></table>`
+      : "No server errors have been recorded.";
+
+    return true;
+  } catch (error) {
+    $("logTable").textContent = "Error logs could not be loaded.";
+    return false;
+  }
+}
+async function refreshDashboard() {
+  const overview = $("overviewRecent");
+  const refreshButton = $("refreshDashboard");
+
+  refreshButton.disabled = true;
+  refreshButton.textContent = "Refreshing…";
+
+  $("statPublications").textContent = "—";
+  $("statPaid").textContent = "—";
+  $("statErrors").textContent = "—";
+
+  overview.textContent = "Loading dashboard information…";
+
+  try {
+    const results = await Promise.all([
+      loadPublications(),
+      loadTransactions(),
+      loadLogs()
+    ]);
+
+    const sections = [
+      ["Publications", results[0]],
+      ["Transactions", results[1]],
+      ["Error logs", results[2]]
+    ];
+
+    const failed = sections.filter(([, success]) => !success);
+    const report = sections
+      .map(([name, success]) => `${name}: ${success ? "loaded" : "failed"}`)
+      .join(" · ");
+
+    overview.textContent = failed.length === 0
+      ? `All dashboard sections loaded successfully. ${report}`
+      : `Partial refresh: ${report}. Open the affected section and try again.`;
+
+    overview.style.color = failed.length === 0 ? "#187442" : "#b42318";
+  } finally {
+    refreshButton.disabled = false;
+    refreshButton.textContent = "↻ Refresh data";
+  }
+}
 document.querySelectorAll("[data-view]").forEach(button => button.addEventListener("click", () => {
   document.querySelectorAll("[data-view]").forEach(b => b.classList.toggle("active", b === button));
   document.querySelectorAll(".view").forEach(v => v.classList.toggle("hidden", v.id !== `view-${button.dataset.view}`));
